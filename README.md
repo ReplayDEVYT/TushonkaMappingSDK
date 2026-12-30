@@ -8,7 +8,7 @@ SPT_Runtime/user/mods/CustomMapLoader/maps/<id>/base.json, locale.json, sdk_expo
 ```
 
 **Author:** mizmii
-**Version:** 1.10.0
+**Version:** 2.0.0
 **SPT Version:** 5.0.1 (EFT 48982, Unity 6000.5.7f1, IL2CPP)
 **License:** Unlicense
 
@@ -312,7 +312,7 @@ Preview a zone with **Player Enters** / **Player Leaves** in its inspector, and 
 
 ### Raid events: forced transits, gear stripping, notifications, captions, health and effects
 
-These are CustomMapLoader's own; Tarkov has none of them. The client plugin runs them from what **Build Map** exports, so they need the client and server mods of the same version as the SDK (1.10.0). Their settings are on `SDK_...` objects, which never ship in the map bundle. Each can run from a trigger id, which Triggers & Sounds connects (and lists).
+These are CustomMapLoader's own; Tarkov has none of them. The client plugin runs them from what **Build Map** exports, so they need the client and server mods of the same version as the SDK (2.0.0). Their settings are on `SDK_...` objects, which never ship in the map bundle. Each can run from a trigger id, which Triggers & Sounds connects (and lists).
 
 - **Forced Transit** (**GameObject > Tarkov SDK > Exfils > Forced Transit**, or **Force a transit** in Triggers & Sounds on an existing transit): a transit with an `SDK_ForceTransit` child. **On Enter** sends a player on as soon as they walk into the transit's zone; a **Trigger Id** sends the player who fires it from anywhere. It's an ordinary transit otherwise (destination, required items, active time): it takes the player to the transit's location like the game's own transit, only without the menu, the confirmation and the group countdown. A player without the transit's required items gets the game's "access not granted" message, unless **Ignore Requirements** is on. **Hidden (Trigger Only)** makes it a transit only its trigger uses: it's exported inactive, so the game turns its zone off and it never shows in the raid's transit list or timers, and the player who fires the trigger is sent to its destination from anywhere. It needs a trigger id; its zone size and transit time don't matter.
 - **Gear Strip** (**GameObject > Tarkov SDK > Triggers > Gear Strip**): takes the player's gear **On Raid Start** and/or when its **Trigger Id** fires (**Strip the player's gear** in Triggers & Sounds). **Move To Container** puts it in its stash, a lootable container made with it (an empty **Gear Stash** container type, 10 x 16, so a full kit fits); the stash always spawns, and the player can take the gear back from it. **Lose** removes it for good. Tick what's taken: each equipment slot, what's in the pockets, the secure container's contents (off by default) and the special slots. If what the player holds is taken (or is inside something taken), they put it away first. If something doesn't fit in the stash, it stays on the player and the raid shows an error. **Once** strips each player only the first time. **Notify** shows the player a notification when gear is taken (its message, icon, sound and duration, as for a Notification below; on by default).
