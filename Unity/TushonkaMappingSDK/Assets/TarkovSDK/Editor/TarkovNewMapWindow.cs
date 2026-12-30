@@ -132,7 +132,7 @@ namespace TarkovSDK.Editor
             shaft.range = 4f;
             shaft.spotAngle = 60f;
 
-            foreach (var door in Object.FindObjectsOfType<EFT.Interactive.Door>())
+            foreach (var door in TarkovSceneObjects.All<EFT.Interactive.Door>())
                 if (door.gameObject.scene == scene)
                     TarkovBreachableDoors.MakeBreachable(door, 6, true);
 

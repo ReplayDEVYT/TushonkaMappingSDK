@@ -245,6 +245,7 @@ namespace TarkovSDK.Editor
                 TarkovGeneratedAssets.EnsureFolder(folder);
                 path = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{root.name}.asset");
             }
+            built.name = System.IO.Path.GetFileNameWithoutExtension(path);
             return TarkovGeneratedAssets.SaveMesh(path, built);
         }
 
@@ -468,7 +469,7 @@ namespace TarkovSDK.Editor
 
             EditorGUILayout.Space(10f);
             EditorGUILayout.LabelField("Wire lines in the open scenes", EditorStyles.boldLabel);
-            var wires = FindObjectsOfType<TarkovWire>(true);
+            var wires = TarkovSceneObjects.All<TarkovWire>(FindObjectsInactive.Include);
             if (wires.Length == 0)
                 EditorGUILayout.LabelField("None yet.", EditorStyles.miniLabel);
             foreach (var wire in wires)
@@ -483,7 +484,7 @@ namespace TarkovSDK.Editor
             if (wires.Length > 0 && GUILayout.Button("Rebuild All"))
                 EditorApplication.delayCall += () =>
                 {
-                    foreach (var wire in FindObjectsOfType<TarkovWire>(true))
+                    foreach (var wire in TarkovSceneObjects.All<TarkovWire>(FindObjectsInactive.Include))
                         TarkovWires.Rebuild(wire);
                 };
             EditorGUILayout.EndScrollView();

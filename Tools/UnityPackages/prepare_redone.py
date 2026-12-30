@@ -5,7 +5,8 @@ from pathlib import Path
 import re
 
 RELEASE_BLOB = "754c8012c15b0496ab7c1a2851888899cc8ba006"
-SDK_BLOB = "721bdc497c2aa83bd1c9a0f9a76482f48752db88"
+SDK_BLOB = "9ae3aa281301cd782777a54da4ea74da4bf6ed81"
+PREVIOUS_SDK_BLOB = "721bdc497c2aa83bd1c9a0f9a76482f48752db88"
 TRAILER = b"10c2c3366b0313f4ca13a0ffe588e0d2"
 
 
@@ -28,10 +29,20 @@ def prepare(project, source):
     data, count = re.subn(rb"\{fileID: -?\d+, guid: " + TRAILER + rb", type: \d+\}", b"{fileID: 0}", data)
     if count != 1 or TRAILER in data:
         raise SystemExit("Unexpected sample audio reference.")
+    # Meta XR validates on scene open, before Construct501 can migrate the scene.
+    # TMP generates its label at runtime. Only the two static meshes are acoustic.
+    text_component = b"  - component: {fileID: 44274922}\n"
+    start = data.index(b"--- !u!114 &44274922\n")
+    stop = data.index(b"\n--- !u!", start) + 1
+    geometry = b"46bc5ac24d7ec0348bb607bf4ed1f00d"
+    if (data.count(b"44274922") != 2 or data.count(text_component) != 1
+            or geometry not in data[start:stop] or b"m_GameObject: {fileID: 44274917}" not in data[start:stop]):
+        raise SystemExit("Unexpected acoustic component on the TMP label.")
+    data = (data[:start] + data[stop:]).replace(text_component, b"", 1)
     old = scene.read_bytes().replace(b"\r\n", b"\n")
     if old == data:
         return
-    if blob_id(old) not in (SDK_BLOB, RELEASE_BLOB):
+    if blob_id(old) not in (SDK_BLOB, PREVIOUS_SDK_BLOB, RELEASE_BLOB):
         raise SystemExit("Local scene changes detected. Use a fresh SDK worktree.")
     with scene.with_suffix(".unity.staging").open("xb") as tmp:
         tmp.write(data)

@@ -155,7 +155,7 @@ namespace TarkovSDK.Editor
             if (camera.cameraType != CameraType.SceneView || !Enabled)
                 return;
             if (_guns == null)
-                _guns = Object.FindObjectsOfType<TarkovMountedGun>().ToList();
+                _guns = TarkovSceneObjects.All<TarkovMountedGun>().ToList();
             if (_guns.Count == 0)
                 return;
             if (_utes == null)
@@ -413,10 +413,10 @@ namespace TarkovSDK.Editor
                 return;
             if (_loot == null)
             {
-                _loot = Object.FindObjectsOfType<TarkovLootSpawn>().ToList();
-                _spawnLoot = Object.FindObjectsOfType<TarkovSpawnLoot>().ToList();
-                _airdrops = Object.FindObjectsOfType<EFT.Airdrop.AirdropPoint>().ToList();
-                _stops = Object.FindObjectsOfType<EFT.Vehicle.PathDestination>().ToList();
+                _loot = TarkovSceneObjects.All<TarkovLootSpawn>().ToList();
+                _spawnLoot = TarkovSceneObjects.All<TarkovSpawnLoot>().ToList();
+                _airdrops = TarkovSceneObjects.All<EFT.Airdrop.AirdropPoint>().ToList();
+                _stops = TarkovSceneObjects.All<EFT.Vehicle.PathDestination>().ToList();
             }
             foreach (var spawn in _loot)
                 if (spawn != null && spawn.isActiveAndEnabled)
@@ -508,7 +508,7 @@ namespace TarkovSDK.Editor
             if (camera.cameraType != CameraType.SceneView || !Enabled)
                 return;
             if (_lights == null)
-                _lights = Object.FindObjectsOfType<VolumetricLight>().ToList();
+                _lights = TarkovSceneObjects.All<VolumetricLight>().ToList();
             if (_lights.Count == 0)
                 return;
             if (_material == null)

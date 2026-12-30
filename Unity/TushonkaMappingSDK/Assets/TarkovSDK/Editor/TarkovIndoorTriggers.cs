@@ -72,7 +72,7 @@ namespace TarkovSDK.Editor
         }
 
         public static GameObject Find() =>
-            Object.FindObjectsOfType<TriggerGroup>(true).Select(g => g.gameObject).FirstOrDefault(g => g.name == RootName);
+            TarkovSceneObjects.All<TriggerGroup>(FindObjectsInactive.Include).Select(g => g.gameObject).FirstOrDefault(g => g.name == RootName);
 
         // over the whole map (every loaded scene of it), under the EnvironmentManager in its first scene
         public static GameObject Generate(Scene scene)
@@ -88,7 +88,7 @@ namespace TarkovSDK.Editor
             }
 
             var old = Find();
-            var manual = Object.FindObjectsOfType<IndoorTrigger>(true)
+            var manual = TarkovSceneObjects.All<IndoorTrigger>(FindObjectsInactive.Include)
                 .Where(t => old == null || !t.transform.IsChildOf(old.transform))
                 .Select(t => TarkovScenePreparer.TransformBounds(t.transform)).ToList();
             var rooms = ScanRooms(bounds, mask, wallMask, manual, "Indoor Triggers");

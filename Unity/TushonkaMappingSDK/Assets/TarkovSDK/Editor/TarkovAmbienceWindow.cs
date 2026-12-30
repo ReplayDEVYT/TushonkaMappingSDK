@@ -89,7 +89,7 @@ namespace TarkovSDK.Editor
                     EditorApplication.delayCall += () => AutoFillFrom(scene, folder);
             EditorGUILayout.Space();
 
-            int indoor = UnityEngine.Object.FindObjectsOfType<EFT.EnvironmentEffect.IndoorTrigger>(true).Length;
+            int indoor = TarkovSceneObjects.All<EFT.EnvironmentEffect.IndoorTrigger>(FindObjectsInactive.Include).Length;
             EditorGUILayout.LabelField(indoor > 0
                 ? $"Indoor triggers: {indoor}. Regenerate after changing buildings; hand-placed triggers are kept."
                 : "Indoor triggers: none, so the whole map counts as outdoors (no indoor muffling or room tone).", EditorStyles.wordWrappedMiniLabel);

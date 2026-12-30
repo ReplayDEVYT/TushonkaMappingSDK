@@ -163,7 +163,7 @@ namespace TarkovSDK.Editor
             // as the game's OnValidate leaves it: open, or shut
             _angle = GetAngle(_state == EDoorState.Open ? EDoorState.Open : EDoorState.Shut);
             // InteractiveSubscriber.Start: announcements and views that follow this object
-            foreach (var subscriber in UnityEngine.Object.FindObjectsOfType<InteractiveSubscriber>())
+            foreach (var subscriber in TarkovSceneObjects.All<InteractiveSubscriber>())
                 if (subscriber.Subscribee == Wio)
                     TarkovPreview.Get<SubscriberSim>(subscriber);
         }

@@ -899,7 +899,7 @@ namespace TarkovSDK.Editor
 
         private static void AddToTerrains(GameObject prefab, List<string> notes)
         {
-            foreach (var terrain in Object.FindObjectsOfType<Terrain>().Where(t => t.terrainData != null))
+            foreach (var terrain in TarkovSceneObjects.All<Terrain>().Where(t => t.terrainData != null))
             {
                 var data = terrain.terrainData;
                 if (data.treePrototypes.Any(p => p.prefab == prefab))

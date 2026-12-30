@@ -177,7 +177,7 @@ namespace TarkovSDK.Editor
             if (sun == null || cycle == null)
                 return;
 
-            var level = Object.FindObjectOfType<LevelSettings>();
+            var level = TarkovSceneObjects.First<LevelSettings>();
             float north = level != null ? level._northDirection : 0f;
             var preview = new TOD_CycleParameters { Hour = Hour >= 0f ? Hour : cycle.Hour, Day = cycle.Day, Month = cycle.Month, Year = cycle.Year };
             Vector3 toSun;

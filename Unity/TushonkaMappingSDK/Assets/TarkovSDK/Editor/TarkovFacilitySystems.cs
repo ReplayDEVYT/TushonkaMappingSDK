@@ -309,7 +309,7 @@ namespace TarkovSDK.Editor
         [MenuItem(Menu + "Sound/PA/Speaker", priority = 65)]
         private static void MenuSpeaker(MenuCommand cmd)
         {
-            var pa = (cmd.context as GameObject)?.GetComponentInParent<QueuePlayer>() ?? Object.FindObjectOfType<QueuePlayer>();
+            var pa = (cmd.context as GameObject)?.GetComponentInParent<QueuePlayer>() ?? TarkovSceneObjects.First<QueuePlayer>();
             if (pa == null)
             {
                 EditorUtility.DisplayDialog("Tarkov SDK", "Add a PA System first (GameObject > Tarkov SDK > Sound > PA > PA System).", "OK");
@@ -343,7 +343,7 @@ namespace TarkovSDK.Editor
         // the scene's PA, or a new one
         private static QueuePlayer PaFor(Transform near)
         {
-            var pa = Object.FindObjectOfType<QueuePlayer>();
+            var pa = TarkovSceneObjects.First<QueuePlayer>();
             if (pa != null)
                 return pa;
             pa = CreatePa(null);

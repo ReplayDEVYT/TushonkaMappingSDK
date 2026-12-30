@@ -420,7 +420,7 @@ namespace TarkovSDK.Editor
                 Handles.DotHandleCap(0, ground + Vector3.up * 0.2f, Quaternion.identity, HandleUtility.GetHandleSize(ground) * 0.03f, EventType.Repaint);
             }
             // the battery that shells it
-            var batteries = Object.FindObjectsOfType<TarkovMortarBattery>(true).Where(b => b.gameObject.scene == zone.gameObject.scene);
+            var batteries = TarkovSceneObjects.All<TarkovMortarBattery>(FindObjectsInactive.Include).Where(b => b.gameObject.scene == zone.gameObject.scene);
             var battery = TarkovMortar.NearestBattery(zone, batteries);
             if (battery != null)
             {

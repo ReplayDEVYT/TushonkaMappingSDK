@@ -79,7 +79,7 @@ namespace TarkovSDK.Editor
                 return Kind.Coop;
             if (exfil is ScavExfiltrationPoint)
                 return Kind.Scav;
-            if (Object.FindObjectsOfType<CarExtraction>(true).Any(car => car.Subscribee == exfil))
+            if (TarkovSceneObjects.All<CarExtraction>(FindObjectsInactive.Include).Any(car => car.Subscribee == exfil))
                 return Kind.Car;
             if (exfil.Settings?.ExfiltrationType == EExfiltrationType.Manual)
                 return Kind.Elevator;
@@ -403,7 +403,7 @@ namespace TarkovSDK.Editor
         {
             var go = exfil.gameObject;
             var name = exfil.Settings?.Name ?? go.name;
-            foreach (var car in Object.FindObjectsOfType<CarExtraction>(true).Where(c => c.Subscribee == exfil))
+            foreach (var car in TarkovSceneObjects.All<CarExtraction>(FindObjectsInactive.Include).Where(c => c.Subscribee == exfil))
             {
                 Undo.RecordObject(car, "Make transit");
                 car.Subscribee = null;
@@ -411,7 +411,7 @@ namespace TarkovSDK.Editor
             Undo.DestroyObjectImmediate(exfil);
             var transit = Undo.AddComponent<TransitPoint>(go);
             int id = 1;
-            var used = new HashSet<int>(Object.FindObjectsOfType<TransitPoint>(true).Where(t => t != transit && t.parameters != null).Select(t => t.parameters.id));
+            var used = new HashSet<int>(TarkovSceneObjects.All<TransitPoint>(FindObjectsInactive.Include).Where(t => t != transit && t.parameters != null).Select(t => t.parameters.id));
             while (used.Contains(id))
                 id++;
             var prefix = TarkovSceneTools.LocaleKeyPrefix();
@@ -636,7 +636,7 @@ namespace TarkovSDK.Editor
 
             if (kind == TarkovExtracts.Kind.Car)
             {
-                var car = Object.FindObjectsOfType<CarExtraction>(true).First(c => c.Subscribee == exfil);
+                var car = TarkovSceneObjects.All<CarExtraction>(FindObjectsInactive.Include).First(c => c.Subscribee == exfil);
                 EditorGUILayout.LabelField("Car", EditorStyles.miniBoldLabel);
                 EditorGUILayout.LabelField("Move the car and the Drive Path's points (under CarExtraction) in the Scene view; the car drives through them when the extract closes.",
                                            EditorStyles.wordWrappedMiniLabel);

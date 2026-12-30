@@ -333,7 +333,7 @@ namespace TarkovSDK.Editor
         {
             var existing = new HashSet<string>(_keys.Select(k => k.Key));
             int added = 0;
-            foreach (var exfil in FindObjectsOfType<ExfiltrationPoint>(true))
+            foreach (var exfil in TarkovSceneObjects.All<ExfiltrationPoint>(FindObjectsInactive.Include))
             {
                 var name = exfil.Settings?.Name;
                 if (string.IsNullOrEmpty(name) || !existing.Add(name))
@@ -342,7 +342,7 @@ namespace TarkovSDK.Editor
                 added++;
             }
             // transits show their name, description and conditions keys in the transit UI
-            foreach (var transit in FindObjectsOfType<TransitPoint>(true))
+            foreach (var transit in TarkovSceneObjects.All<TransitPoint>(FindObjectsInactive.Include))
             {
                 var p = transit.parameters;
                 if (p == null)

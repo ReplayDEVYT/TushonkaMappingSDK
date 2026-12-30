@@ -463,7 +463,7 @@ namespace TarkovSDK.Editor
                     report.Warnings.Add($"{scene.name}/{sound.name}: a sound has Pitch 0, which the game plays silent; use 1");
 
             // lens flares draw only through a FlareSceneSettings, in any scene of the map
-            if (All<RenderStackStructure.FlaresStructure.FlareLight>(roots).Count > 0 && UnityEngine.Object.FindObjectsOfType<MultiFlare.FlareSceneSettings>(true).Length == 0)
+            if (All<RenderStackStructure.FlaresStructure.FlareLight>(roots).Count > 0 && TarkovSceneObjects.All<MultiFlare.FlareSceneSettings>(FindObjectsInactive.Include).Length == 0)
                 report.Warnings.Add($"{scene.name}: has lens flares but no flare settings, so they don't show (Tarkov SDK > Generation > Misc > Lens Flare Settings)");
         }
 

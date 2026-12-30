@@ -297,6 +297,7 @@ namespace TarkovSDK.Editor
             // their references), else fresh saved there; returns the saved one
             private static T Persist<T>(T fresh, string path) where T : UnityEngine.Object
             {
+                fresh.name = Path.GetFileNameWithoutExtension(path);
                 var existing = AssetDatabase.LoadAssetAtPath<T>(path);
                 if (existing == null)
                 {

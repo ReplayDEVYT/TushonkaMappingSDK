@@ -63,7 +63,7 @@ namespace TarkovSDK.Editor
 
         private void DrawAirdropsTab()
         {
-            var points = UnityEngine.Object.FindObjectsOfType<EFT.Airdrop.AirdropPoint>(true).Length;
+            var points = TarkovSceneObjects.All<EFT.Airdrop.AirdropPoint>(FindObjectsInactive.Include).Length;
             EditorGUILayout.LabelField("Airdrop points", EditorStyles.boldLabel);
             EditorGUILayout.LabelField($"{points} in the open scene. A red flare calls a crate to the nearest one; plane drops pick one at random.",
                                        EditorStyles.wordWrappedMiniLabel);
@@ -72,7 +72,7 @@ namespace TarkovSDK.Editor
                 if (GUILayout.Button(new GUIContent("Generate Airdrop Points", "Every 20 m on open, flat ground in the active scene (Generation > Misc > Airdrop Points).")))
                     EditorApplication.delayCall += () => TarkovAirdrops.Generate(SceneManager.GetActiveScene(), 20f);
                 if (GUILayout.Button("Select Them") && points > 0)
-                    Selection.objects = UnityEngine.Object.FindObjectsOfType<EFT.Airdrop.AirdropPoint>(true).Select(p => (UnityEngine.Object)p.gameObject).ToArray();
+                    Selection.objects = TarkovSceneObjects.All<EFT.Airdrop.AirdropPoint>(FindObjectsInactive.Include).Select(p => (UnityEngine.Object)p.gameObject).ToArray();
             }
             DrawAirdrops();
             var list = EnsureArray("AirdropParameters");

@@ -59,7 +59,7 @@ namespace TarkovSDK.Editor
             return system != null ? system.gameObject.scene : TarkovMapScenes.FirstScene(scene);
         }
 
-        public static SpatialAudioSystem FindAny() => Object.FindObjectsOfType<SpatialAudioSystem>(true).FirstOrDefault();
+        public static SpatialAudioSystem FindAny() => TarkovSceneObjects.All<SpatialAudioSystem>(FindObjectsInactive.Include).FirstOrDefault();
 
         public static Transform Rooms(SpatialAudioSystem system) => Folder(system.transform, RoomsName);
         public static Transform Portals(SpatialAudioSystem system) => Folder(system.transform, PortalsName);
@@ -269,7 +269,7 @@ namespace TarkovSDK.Editor
 
         public static void Disconnect(BaseSpatialAudioPortal portal)
         {
-            foreach (var room in Object.FindObjectsOfType<SpatialAudioRoom>(true))
+            foreach (var room in TarkovSceneObjects.All<SpatialAudioRoom>(FindObjectsInactive.Include))
                 if (room.roomConnections != null && room.roomConnections.RemoveAll(c => c.connectingPortals != null && c.connectingPortals.Contains(portal)) > 0)
                     EditorUtility.SetDirty(room);
         }
@@ -366,13 +366,13 @@ namespace TarkovSDK.Editor
                 report.Warnings.Add($"{scene.name}: no outdoor audio room; outside every room the game's ambience treats the player as nowhere (generate the rooms to get one)");
 
             // the game loads every portal in the scene, and only finds rooms under the cross-scene group
-            foreach (var stray in Object.FindObjectsOfType<BaseSpatialAudioPortal>(true).Where(p => p.gameObject.scene == scene && !p.transform.IsChildOf(system.transform)))
+            foreach (var stray in TarkovSceneObjects.All<BaseSpatialAudioPortal>(FindObjectsInactive.Include).Where(p => p.gameObject.scene == scene && !p.transform.IsChildOf(system.transform)))
                 report.Errors.Add($"{scene.name}/{stray.name}: audio portal outside the SpatialAudioSystem object; move it under {system.name}/{PortalsName}");
-            foreach (var stray in Object.FindObjectsOfType<SpatialAudioRoom>(true).Where(r => r.gameObject.scene == scene && !r.transform.IsChildOf(system.transform)))
+            foreach (var stray in TarkovSceneObjects.All<SpatialAudioRoom>(FindObjectsInactive.Include).Where(r => r.gameObject.scene == scene && !r.transform.IsChildOf(system.transform)))
                 report.Warnings.Add($"{scene.name}/{stray.name}: audio room outside the SpatialAudioSystem object is ignored by the game; move it under {system.name}/{RoomsName}");
 
-            var doors = Object.FindObjectsOfType<Door>(true);
-            var windows = Object.FindObjectsOfType<WindowBreaker>(true);
+            var doors = TarkovSceneObjects.All<Door>(FindObjectsInactive.Include);
+            var windows = TarkovSceneObjects.All<WindowBreaker>(FindObjectsInactive.Include);
             for (int i = 0; i < portals.Count; i++)
             {
                 var portal = portals[i];

@@ -399,7 +399,7 @@ namespace TarkovSDK.Editor
             Gizmos.matrix = Matrix4x4.identity;
             var collector = zone.GetComponent<PlayersWithImmuneToSniperFire>();
             if (collector != null)
-                foreach (var sniper in Object.FindObjectsOfType<SniperFiringZone>().Where(s => s._playersWithImmuneToFire == collector))
+                foreach (var sniper in TarkovSceneObjects.All<SniperFiringZone>().Where(s => s._playersWithImmuneToFire == collector))
                     Gizmos.DrawLine(zone.transform.position, sniper.transform.position);
             if ((type & GizmoType.Selected) != 0)
                 Handles.Label(zone.transform.position + Vector3.up * 2f, "Flare zone: fire a green flare here");

@@ -540,7 +540,7 @@ namespace TarkovSDK.Editor
         public static int AddPortals(StencilShadow stencil)
         {
             var box = BoxOf(stencil);
-            var rooms = Object.FindObjectsOfType<StencilShadow>(true).Select(BoxOf).ToList();
+            var rooms = TarkovSceneObjects.All<StencilShadow>(FindObjectsInactive.Include).Select(BoxOf).ToList();
             int made = 0;
             try
             {

@@ -68,7 +68,7 @@ namespace TarkovSDK.Editor
             var folder = TarkovFacilitySystems.Child(root, GeneratedName, Vector3.zero);
             Undo.RegisterCreatedObjectUndo(folder, "Generate airdrop points");
             int mask = TarkovRainCover.SolidMask, water = LayerMask.GetMask("Water");
-            var indoor = Object.FindObjectsOfType<EFT.EnvironmentEffect.IndoorTrigger>(true).Select(t => TarkovScenePreparer.TransformBounds(t.transform)).ToList();
+            var indoor = TarkovSceneObjects.All<EFT.EnvironmentEffect.IndoorTrigger>(FindObjectsInactive.Include).Select(t => TarkovScenePreparer.TransformBounds(t.transform)).ToList();
             int count = 0;
             float top = bounds.max.y + 100f;
             for (float x = bounds.min.x + spacing * 0.5f; x < bounds.max.x; x += spacing)

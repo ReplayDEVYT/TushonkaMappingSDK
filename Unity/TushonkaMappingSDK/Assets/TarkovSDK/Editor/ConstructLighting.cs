@@ -131,6 +131,9 @@ public static class ConstructLighting
 
     static T Store<T>(T value, string path) where T : Object
     {
+        // Unity 6 checks the root object's name on import. Use the same
+        // deterministic local ID on creation and on an in-place refresh.
+        value.name = System.IO.Path.GetFileNameWithoutExtension(path);
         var prior = AssetDatabase.LoadAssetAtPath<T>(path);
         if (!prior)
         {

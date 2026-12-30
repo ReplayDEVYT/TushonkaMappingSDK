@@ -1426,7 +1426,7 @@ namespace TarkovSDK.Editor
                     light.range = l.Float("m_Range");
                     light.spotAngle = l.Float("m_SpotAngle");
                     light.innerSpotAngle = l.Float("m_InnerSpotAngle");
-                    light.cookieSize = l.Float("m_CookieSize");
+                    light.cookieSize2D = Vector2.one * l.Float("m_CookieSize");
                     var shadows = l.Obj("m_Shadows");
                     if (shadows != null)
                     {

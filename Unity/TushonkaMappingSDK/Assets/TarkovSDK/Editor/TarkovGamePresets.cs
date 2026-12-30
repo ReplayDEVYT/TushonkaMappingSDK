@@ -132,7 +132,7 @@ namespace TarkovSDK.Editor
                         notes.Add($"Skipped {label}: no RenderStack stub in this SDK");
                     continue;
                 }
-                var targets = Object.FindObjectsOfType(type, true).OfType<Component>().Where(c => !EditorUtility.IsPersistent(c) && c.gameObject.hideFlags == HideFlags.None).ToList();
+                var targets = TarkovSceneObjects.All(type, FindObjectsInactive.Include).OfType<Component>().Where(c => !EditorUtility.IsPersistent(c) && c.gameObject.hideFlags == HideFlags.None).ToList();
                 if (targets.Count == 0)
                 {
                     missing.Add(label);
@@ -281,7 +281,7 @@ namespace TarkovSDK.Editor
             if (field == null || !field.FieldType.IsAssignableFrom(typeof(PrismPreset)))
                 return 0;
             int count = 0;
-            foreach (var level in Object.FindObjectsOfType<LevelSettings>(true).Where(l => !EditorUtility.IsPersistent(l)))
+            foreach (var level in TarkovSceneObjects.All<LevelSettings>(FindObjectsInactive.Include).Where(l => !EditorUtility.IsPersistent(l)))
             {
                 Undo.RecordObject(level, "Assign PRISM preset");
                 field.SetValue(level, preset);

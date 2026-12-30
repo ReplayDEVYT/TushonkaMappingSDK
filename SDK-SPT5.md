@@ -39,7 +39,7 @@ $job = Start-Process -FilePath $env:UNITY_EDITOR -ArgumentList $argsUnity -Windo
 if ($job.ExitCode -ne 0) { throw "Unity failed. See $log" }
 ```
 
-Check the log for import failures even if Unity exits successfully. A good example build reports two spawn points and five extracts. The starter scene does not supply an Outdoor Day audio clip. Choose your own in **Ambient Sounds**. The first build can also report that the SDK cleared invalid static flags on moving objects.
+Check the log for import failures even if Unity exits successfully. A clean example build reports two spawn points, five extracts and zero validation warnings. The standalone sample includes a quiet daytime air loop. You can replace it in **Ambient Sounds**. The moving parts of the sample door and switch already have the incompatible static flags cleared.
 
 The batch entry point always disables direct deployment. Use `-sdkOutput` to override the output folder, `-sdkRoot` to read server data from an SPT installation, and `-sdkPackage` to request a ZIP. A missing base file or referenced map pack fails a batch package build. Keep your own map ID and server files together. Use **Edit Server Data** for new maps.
 

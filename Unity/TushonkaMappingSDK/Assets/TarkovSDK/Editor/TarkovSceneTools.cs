@@ -17,7 +17,7 @@ namespace TarkovSDK.Editor
         [MenuItem("Tarkov SDK/Generation/Essential/Map Skeleton In Active Scene", priority = 100)]
         private static void CreateSkeletonMenu()
         {
-            if (Object.FindObjectOfType<LocationScene>() != null &&
+            if (TarkovSceneObjects.First<LocationScene>() != null &&
                 !EditorUtility.DisplayDialog("Tarkov SDK", "This scene already has a LocationScene. Add the skeleton anyway?", "Add", "Cancel"))
                 return;
             CreateSkeleton();
@@ -63,7 +63,10 @@ namespace TarkovSDK.Editor
         public static bool UseHumanoidAgent()
         {
             var agent = UnityEngine.AI.NavMesh.GetSettingsByID(0);
+            // The runtime builder does not expose the active scene bake settings.
+#pragma warning disable CS0618
             var so = new SerializedObject(UnityEditor.AI.NavMeshBuilder.navMeshSettingsObject);
+#pragma warning restore CS0618
             bool changed = false;
             void Set(string name, float value)
             {
@@ -534,7 +537,7 @@ namespace TarkovSDK.Editor
 
             int id = 1;
             var used = new System.Collections.Generic.HashSet<int>();
-            foreach (var other in Object.FindObjectsOfType<TransitPoint>(true))
+            foreach (var other in TarkovSceneObjects.All<TransitPoint>(FindObjectsInactive.Include))
                 if (other.parameters != null)
                     used.Add(other.parameters.id);
             while (used.Contains(id))

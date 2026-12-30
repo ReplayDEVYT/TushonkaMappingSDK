@@ -78,6 +78,14 @@ def update_apis(folder, name):
         return
 
     editor = folder / "Editor"
+    # Runtime GPU handles and blend shape scratch data are rebuilt in memory.
+    # They are not serializable Unity fields.
+    edit(folder / "Runtime/Scripts/Type/PolyMesh.cs",
+         ("[SerializeField]\n        internal List<(string name, float weight, Vector3[] vertices, Vector3[] normals, Vector3[] tangents)> blendShapeFrames",
+          "[System.NonSerialized]\n        internal List<(string name, float weight, Vector3[] vertices, Vector3[] normals, Vector3[] tangents)> blendShapeFrames"))
+    edit(editor / "Brush Modes/BrushModePaint.cs",
+         *((f"public ComputeBuffer {field};", f"[System.NonSerialized] public ComputeBuffer {field};")
+           for field in ("OriginalColorsBuffer", "TargetColorsBuffer", "EraseColorsBuffer", "ColorsBuffer", "WeightsBuffer")))
     edit(editor / "Utility/SceneUtility.cs",
          ("FindObjectsByType<GameObject>(FindObjectsSortMode.None)", "FindObjectsByType<GameObject>()"))
     edit(editor / "Classes/PolyAsset.cs",

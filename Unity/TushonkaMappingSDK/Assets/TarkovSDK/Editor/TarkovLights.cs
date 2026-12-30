@@ -353,7 +353,7 @@ namespace TarkovSDK.Editor
         }
 
         public static FlareSceneSettings FindFlareSettings() =>
-            Object.FindObjectsOfType<FlareSceneSettings>(true).FirstOrDefault();
+            TarkovSceneObjects.All<FlareSceneSettings>(FindObjectsInactive.Include).FirstOrDefault();
 
         // the game's FlareSceneSettings (flare atlas and batch materials), as Factory's
         // TechnicalManagers/lightManager has it; the SDK ships its data in Lights/Flares (every retail
