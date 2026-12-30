@@ -58,7 +58,9 @@ namespace mizmii.CustomMapLoader.Loading
                     Plugin.Verbose("Full weather system: LevelSettings skybox cleared so the TOD sky shows");
                 }
             }
-            else if (__instance.skybox == null)
+            // ApplySettings can run before sceneLoaded. A marked SDK scene gets
+            // the sky from the selected RenderStack when the helper scene loads.
+            else if (__instance.skybox == null && !LegacyRenderStack.HasProfile(__instance.gameObject.scene))
             {
                 var fallback = FindMaterial("Default-Skybox");
                 if (fallback != null)

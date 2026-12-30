@@ -652,7 +652,8 @@ namespace TarkovSDK.Editor
             int noMesh = stencils.Count(s => !s.TryGetComponent<MeshFilter>(out var f) || f.sharedMesh == null);
             if (noMesh > 0)
                 report.Warnings.Add($"{scene.name}: {noMesh} StencilShadow(s) have no mesh; they darken nothing");
-            if ((stencils.Count > 0 || sources.Count > 0) && !TarkovMapScenes.MapScenes(scene).Any(s => s.GetRootGameObjects().Any(r => r.GetComponentInChildren<AmbientLight>(true) != null)))
+            if ((stencils.Count > 0 || sources.Count > 0) && !TarkovMapScenes.MapScenes(scene).Any(s =>
+                TarkovRenderStack.Current(s) != null || s.GetRootGameObjects().Any(r => r.GetComponentInChildren<AmbientLight>(true) != null)))
                 report.Warnings.Add($"{scene.name}: has darkness volumes or ambient portals but the map has no AmbientLight (the time of day / weather rig), which is what draws them " +
                                     "(Tarkov SDK > Generation > Time > Time of Day / Weather...)");
         }

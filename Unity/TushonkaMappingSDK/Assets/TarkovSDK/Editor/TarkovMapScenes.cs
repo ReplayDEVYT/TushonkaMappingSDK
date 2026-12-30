@@ -45,9 +45,11 @@ namespace TarkovSDK.Editor
             new Part { Label = "spatial audio system", Find = s => TarkovSpatialAudio.Find(s)?.transform.root.gameObject },
         };
 
-        // the full weather system's root, or the simple rig's ("Weather", made by TarkovLightingRig.Create)
+        // The RenderStack marker belongs in the same scene as LevelSettings.
         private static GameObject TimeOfDay(Scene scene)
         {
+            var marker = scene.GetRootGameObjects().FirstOrDefault(TarkovRenderStack.IsMarker);
+            if (marker != null) return marker;
             var full = TarkovWeatherBuilder.Find(scene);
             if (full != null)
                 return full;

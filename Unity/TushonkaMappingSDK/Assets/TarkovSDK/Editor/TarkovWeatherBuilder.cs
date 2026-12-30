@@ -61,13 +61,16 @@ namespace TarkovSDK.Editor
             return go;
         }
 
-        public static GameObject Build(Scene scene) => Build(scene, ExtractedFolder, "weather.json", RootName, true);
+        public static GameObject Build(Scene scene) =>
+            TarkovRenderStack.Select(scene, TarkovRenderStack.DynamicSky);
 
         // rebuilds an extracted hierarchy (extract_weather.py output: the json and its Textures and
         // Meshes in folder) under rootName, saved inactive; weather adds the OnRenderObjectManager
         // and the camera effects template
         public static GameObject Build(Scene scene, string folder, string json, string rootName, bool weather)
         {
+            if (weather || rootName == RootName)
+                return Build(scene);
             var data = JObject.Parse(File.ReadAllText(Path.Combine(folder, json)));
             var b = new Builder(data, folder, rootName, weather);
             try

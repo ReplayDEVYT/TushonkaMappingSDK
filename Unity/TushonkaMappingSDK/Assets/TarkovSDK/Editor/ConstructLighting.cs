@@ -229,28 +229,7 @@ public static class ConstructLighting
             legacy.tag = "EditorOnly";
             EditorUtility.SetDirty(legacy);
         }
-        var simple = TarkovLightingRig.Find(scene);
-        if (!simple)
-        {
-            // ExistingSun() also looks under inactive roots. Never take the light
-            // off the old Sky Dome, which still references it from TOD_Components.
-            var anchor = new GameObject("Sun");
-            anchor.transform.SetAsFirstSibling();
-            anchor.transform.rotation = Quaternion.Euler(50, -30, 0);
-            var light = anchor.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.color = new Color(1f, .796f, .6f);
-            light.intensity = 1.2f;
-            simple = TarkovLightingRig.Create(scene).GetComponent<EFT.Weather.TODSkySimple>();
-            if (simple.LightSource != light) throw new InvalidOperationException("Unexpected SDK sun selection.");
-        }
-        // Factory-style ambient harmonics need the sun transform. Direct light
-        // and shadows come from the single native RenderStack sun.
-        var marker = simple.LightSource;
-        marker.cullingMask = 0;
-        marker.shadows = LightShadows.None;
-        marker.enabled = false;
-        Record(marker);
+        TarkovRenderStack.Select(scene, TarkovRenderStack.FactoryDay, replaceLegacy: true);
         foreach (var list in roots.SelectMany(g => g.GetComponentsInChildren<SceneLights>(true)))
         {
             if (list._lights == null) continue;
@@ -262,7 +241,7 @@ public static class ConstructLighting
         level.SkyColor = new Color(.03f, .03f, .03f);
         level.AmbientIntensity = .6f;
         level.DirectionLightShadowForUnshadowedShaders = .832f;
-        level.skybox = TarkovLightingRig.DefaultSkybox();
+        level.skybox = null;
         RenderSettings.sun = null;
         RenderSettings.skybox = level.skybox;
         RenderSettings.ambientMode = level.AmbientMode;
@@ -275,11 +254,9 @@ public static class ConstructLighting
         foreach (var sun in directions)
             Debug.Log("Construct501 directional " + AnimationUtility.CalculateTransformPath(sun.transform, null));
         int lights = directions.Length;
-        if (!simple.AmbientLight || !simple.enabled || !simple.gameObject.activeInHierarchy || lights != 0)
-            throw new InvalidOperationException($"Ambient={simple.AmbientLight!=null} enabled={simple.enabled} active={simple.gameObject.activeInHierarchy} directional={lights}");
-        foreach (var obsolete in simple.GetComponents<EFT.Weather.TodLightSetter>())
-            Object.DestroyImmediate(obsolete);
-        Debug.Log("[ConstructLighting] Factory ambient enabled, legacy weather editor-only, real sun supplied by RenderStack.");
+        if (lights != 0 || TarkovRenderStack.Error(scene) != null)
+            throw new InvalidOperationException($"Expected one Factory Day profile and no scene sun, found {lights} directional lights.");
+        Debug.Log("[ConstructLighting] Factory Day profile selected. RenderStack supplies the sun in the raid.");
     }
 }
 #endif

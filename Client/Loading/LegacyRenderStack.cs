@@ -9,14 +9,17 @@ using UnityEngine.SceneManagement;
 namespace mizmii.CustomMapLoader.Loading
 {
     // Unity 2022 SDK scenes predate the native RenderStack and LevelSettings.Common.
-    // The local game's outdoor graphics setup already links both gameplay cameras,
-    // a rendering profile, weather, the sun and the wind shader. Request it by path
-    // only for a legacy custom scene. No level indices or player assets are shipped.
+    // Both supported setups come from the installed game. Unmarked scenes
+    // without LevelSettings.Common keep the legacy outdoor fallback.
     internal static class LegacyRenderStack
     {
-        // This is the scripts scene only, never the Sandbox geometry, AI or loot.
-        // Its outdoor profile contains the full set of player effects required by RS.
-        private const string SupportPath = "Assets/Content/Locations/Sandbox/Sandbox_Scripts.unity";
+        // Only built-in script scenes can supply the native RenderStack. A map
+        // selects one of these two roots, never an arbitrary path or build index.
+        private const string DynamicPath = "Assets/Content/Locations/Sandbox/Sandbox_Scripts.unity";
+        private const string FactoryDayPath = "Assets/Content/Locations/Factory_Rework/Factory_Rework_Day_Scripts.unity";
+        private const string DynamicRoot = "SDK_RenderStack_DynamicSky";
+        private const string FactoryDayRoot = "SDK_RenderStack_FactoryDay";
+        private static string _supportPath;
         private static LevelSettings _owner;
         private static Scene _support;
         private static bool _pending;
@@ -28,27 +31,52 @@ namespace mizmii.CustomMapLoader.Loading
             SceneManager.sceneUnloaded += OnUnloaded;
         }
 
+        private static string ProfilePath(GameObject root) => root.activeSelf
+            ? root.name == FactoryDayRoot ? FactoryDayPath : root.name == DynamicRoot ? DynamicPath : null
+            : null;
+
+        internal static bool HasProfile(Scene scene)
+        {
+            foreach (var root in scene.GetRootGameObjects())
+                if (ProfilePath(root) != null)
+                    return true;
+            return false;
+        }
+
         internal static bool Prepare(Scene scene)
         {
             LevelSettings level = null;
+            string requested = null;
             foreach (var root in scene.GetRootGameObjects())
             {
                 if (root.GetComponentInChildren<RenderStackController>(true) != null)
                     return false;
+                var profile = ProfilePath(root);
+                if (profile != null)
+                {
+                    if (requested != null)
+                    {
+                        Plugin.LogSource.LogError($"Multiple RenderStack markers in '{scene.name}'. Keep one profile in the SDK.");
+                        return true;
+                    }
+                    requested = profile;
+                }
                 if (level == null)
                     level = root.GetComponentInChildren<LevelSettings>(true);
             }
-            if (level == null || level.Common != null || _pending || _active)
+            if (level == null || (level.Common != null && requested == null) || _pending || _active)
                 return false;
-            if (SceneManager.GetSceneByPath(SupportPath).IsValid())
+            var path = requested ?? DynamicPath;
+            if (SceneManager.GetSceneByPath(path).IsValid())
                 return false;
+            _supportPath = path;
             _owner = level;
             _pending = true;
             try
             {
-                if (SceneManager.LoadSceneAsync(SupportPath, LoadSceneMode.Additive) != null)
+                if (SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive) != null)
                 {
-                    Plugin.LogSource.LogInfo($"Requested native RenderStack for '{scene.name}'.");
+                    Plugin.LogSource.LogInfo($"Requested native RenderStack for '{scene.name}' from {path}.");
                     return true;
                 }
             }
@@ -58,11 +86,12 @@ namespace mizmii.CustomMapLoader.Loading
             }
             _owner = null;
             _pending = false;
+            _supportPath = null;
             return false;
         }
 
         internal static bool Owns(Scene scene) =>
-            (_pending || _active) && string.Equals(scene.path, SupportPath, StringComparison.OrdinalIgnoreCase);
+            (_pending || _active) && string.Equals(scene.path, _supportPath, StringComparison.OrdinalIgnoreCase);
 
         internal static void Bind(LevelSettings source)
         {
@@ -73,6 +102,12 @@ namespace mizmii.CustomMapLoader.Loading
             _owner._volumeRenderConfig ??= source._volumeRenderConfig;
             _owner.StaticSkyAtmosphere ??= source.StaticSkyAtmosphere;
             _owner.StaticSkyDomeMaterial ??= source.StaticSkyDomeMaterial;
+            if (_supportPath == FactoryDayPath && _owner.skybox == null && source.skybox != null)
+            {
+                _owner.skybox = source.skybox;
+                if (SceneManager.GetActiveScene() == _owner.gameObject.scene)
+                    RenderSettings.skybox = source.skybox;
+            }
         }
 
         internal static void PrepareStack(RenderStackController setup)
@@ -127,14 +162,22 @@ namespace mizmii.CustomMapLoader.Loading
                     continue;
                 SceneManager.MoveGameObjectToScene(root, target);
                 // Passage owns its clock, atmosphere and solar lighting in Passage.Runtime.
-                if (!target.name.Equals("passazh", StringComparison.OrdinalIgnoreCase) &&
+                if (_supportPath == FactoryDayPath)
+                {
+                    // The native static sky owns its direction. Do not feed it
+                    // the outdoor PBR clock or activate the legacy TOD rig.
+                    var sky = root.GetComponent<Sky_Rs>();
+                    if (sky != null && sky.LightObject != null && SceneManager.GetActiveScene() == target)
+                        RenderSettings.sun = sky.LightObject;
+                }
+                else if (!target.name.Equals("passazh", StringComparison.OrdinalIgnoreCase) &&
                     !target.name.Equals("passage", StringComparison.OrdinalIgnoreCase))
                     LegacySkyClock.Bind(root, target);
                 Plugin.Verbose($"Bound native graphics lifetime to '{target.name}'.");
             }
             var graphics = _owner.Common;
             var stack = RenderStackInstance.IsInitialized ? RenderStackInstance.Instance : null;
-            Plugin.LogSource.LogInfo($"Legacy graphics: camera={graphics?.CameraPrefab?.name}, optic={graphics?.OpticCameraPrefab?.name}, profile={stack?.Profile?.name}, renderers={stack?.Renderers?.Count}.");
+            Plugin.LogSource.LogInfo($"Native graphics: camera={graphics?.CameraPrefab?.name}, optic={graphics?.OpticCameraPrefab?.name}, profile={stack?.Profile?.name}, renderers={stack?.Renderers?.Count}, skybox={_owner.skybox?.name}, dome={_owner.StaticSkyDomeMaterial?.name}.");
         }
 
         private static void OnUnloaded(Scene scene)
@@ -143,6 +186,7 @@ namespace mizmii.CustomMapLoader.Loading
             {
                 _active = false;
                 _support = default;
+                _supportPath = null;
                 _owner = null;
             }
             else if ((_pending || _active) && (_owner == null || !_owner.gameObject.scene.isLoaded))

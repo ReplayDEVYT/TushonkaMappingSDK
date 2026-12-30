@@ -24,6 +24,27 @@ Extract `CustomMapLoader.zip` into a test installation. The loader archive and t
 4. Open `Unity/TushonkaMappingSDK`. Let the Package Manager finish and check the Console for import and compile errors. The project still uses the built-in render pipeline.
 5. Select `Assets/Maps/sdk_example/sdk_example.asset` and click **Build Map**. Keep **Deploy To Game** off and the SPT root empty for the first build. The sample reads its server files from `Server/maps/sdk_example`. With **Create Package** on, the result is `Build/sdk_example.zip` under the Unity project.
 
+## Choose a RenderStack profile
+
+In **Tarkov SDK > Map Settings > New Map...**, select **Outdoor (Dynamic Sky)** or **Factory Day (FactoryStaticSky)**. The map skeleton offers the same choice. To switch later, open the first scene in your Map Definition and use **Tarkov SDK > Generation > Time > Time of Day / Weather...**.
+
+| Profile | Empty root saved in the scene bundle | What CustomMapLoader requests in SPT 5.0.1 |
+| --- | --- | --- |
+| Outdoor (Dynamic Sky) | `SDK_RenderStack_DynamicSky` | The outdoor sky from `Sandbox_Scripts` |
+| Factory Day (FactoryStaticSky) | `SDK_RenderStack_FactoryDay` | The static sky and sun direction from `Factory_Rework_Day_Scripts` |
+
+Keep exactly one active marker in the first scene alongside `LevelSettings`. Leave the marker empty, with no children or extra components. Leave the `LevelSettings` skybox blank. The SDK adds Outdoor when it prepares a scene with neither a marker nor a legacy sky.
+
+The installed game supplies the profile at raid start. Your scene still controls its local lights and indoor volumes. Factory Day leaves the raid time unchanged. Check the result in a raid because the Scene view cannot reproduce the live renderer.
+
+Neither profile requires baked shadows. For switchable lamps, check both states in a raid. A baked contribution can remain visible after a lamp is switched off. Rebuild or remove old lighting data in a working copy when moving a scene to Unity 6.
+
+### Existing maps
+
+Build Map keeps a legacy lighting rig unless you migrate it. In **Time of Day / Weather**, select a profile and confirm **Migrate**. The editor disables the old `Weather` or `SDK_Weather` hierarchy, tags it `EditorOnly` and clears the old `LevelSettings` skybox. Move any unrelated children out first. Review the result before saving. Undo reverses the migration.
+
+For a bundle without a marker, the loader falls back to Outdoor only when the scene has `LevelSettings` with no `Common` and no `RenderStackController`. Existing native controllers take precedence. See the [loader notes](PORT-SPT5.md) for details.
+
 ## Command-line build
 
 Run this from the repository root in PowerShell. Set `UNITY_EDITOR` to the full path of Unity.exe. Build from a working copy because scene preparation saves changes.
@@ -78,7 +99,7 @@ The sample registers a Scav wave and a group of one or two Raiders in `ZoneMain`
 - Open each scene and inspect missing scripts, references, lamp schedules, moving doors, triggers and spawn markers. Check custom lamp times against the new `Am` and `Pm` ranges.
 - For random vehicle extracts set `CarExtraction.Delay` to at least four seconds. The driver puts the car to sleep on startup and removes the rigidbody. An immediate departure can start before that finishes, leaving steering without a rigidbody. New vehicle extracts and the example use a four-second delay. The payment and extraction timers are separate.
 - Three legacy components have no matching runtime script in this build. The SDK keeps `SnowWetRenderer`, `WinterEventVisual` and `EFT.Weather.TodLightSetter` in the editor and omits them from the exported scene. Review weather effects manually. Rebuild the navmesh, spatial audio and Meta acoustics for the final geometry.
-- For optional weather extraction use `python -m pip install UnityPy==1.25.4 TypeTreeGeneratorAPI==0.0.10` in your chosen Python environment. Compile the SDK once first. Use the local game's data directory and the SDK's own compiled script assemblies for type information. Keep locally extracted game data out of source control.
+- You can select a RenderStack profile without extracting weather data. Optional ambient mixer extraction still uses `extract_weather.py --mixer-only`. Install its dependencies with `python -m pip install UnityPy==1.25.4 TypeTreeGeneratorAPI==0.0.10`. Keep extracted game data out of source control.
 - For interop checks, generator usage, and known schema differences see [StubGenerator](Tools/StubGenerator/README.md). These checks require .NET 10 and a local game installation that has generated its IL2CPP interop assemblies.
 
 For a play test, extract the package into a test SPT root with the matching loader and use a disposable profile. Select **SDK Example**, start a raid, and verify that the scene, audio geometry and spawn links load. Check the client log for missing scripts, invalid serialized objects and missing acoustic files. Return to the menu before testing another map.

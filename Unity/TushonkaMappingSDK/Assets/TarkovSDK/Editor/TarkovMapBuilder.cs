@@ -68,6 +68,15 @@ namespace TarkovSDK.Editor
                     scenes.Add(EditorSceneManager.OpenScene(scenePaths[i], i == 0 ? OpenSceneMode.Single : OpenSceneMode.Additive));
 
                 // with every map scene open, before anything is moved between them
+                string profileError = TarkovRenderStack.MapError(scenes);
+                if (profileError != null)
+                {
+                    report.Errors.Add(profileError);
+                    TarkovHelpWindow.RememberBuild(report.Errors, report.Warnings);
+                    Debug.LogError("[Tarkov SDK] " + profileError);
+                    return false;
+                }
+
                 report.Warnings.AddRange(TarkovCulling.Check(def));
                 // before Prepare, which adds a missing manager or time of day to the first scene
                 report.Warnings.AddRange(TarkovMapScenes.Gather(scenes));

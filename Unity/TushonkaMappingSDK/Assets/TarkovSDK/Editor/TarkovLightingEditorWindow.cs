@@ -31,6 +31,18 @@ namespace TarkovSDK.Editor
         private void OnGUI()
         {
             var scene = SceneManager.GetActiveScene();
+            var profile = TarkovRenderStack.Current(scene);
+            if (profile != null)
+            {
+                EditorGUILayout.LabelField("RenderStack", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(profile == TarkovRenderStack.FactoryDay
+                    ? "Factory Day (FactoryStaticSky)" : "Outdoor (Dynamic Sky)");
+                EditorGUILayout.HelpBox("The game supplies the sun, ambient lighting and sky at raid start. " +
+                    "The Scene view does not simulate the game's RenderStack.", MessageType.Info);
+                if (GUILayout.Button("Change RenderStack Profile"))
+                    TarkovTimeOfDayWindow.Open();
+                return;
+            }
             var full = TarkovWeatherBuilder.Find(scene);
             var sky = full != null ? full.GetComponentInChildren<TOD_Sky>(true) : null;
             var weather = full != null ? full.GetComponentInChildren<WeatherController>(true) : null;
@@ -47,9 +59,14 @@ namespace TarkovSDK.Editor
 
             if (sky == null && simple == null)
             {
-                EditorGUILayout.HelpBox("The active scene has no lighting rig. Add one with Tarkov SDK > Generation > Time.", MessageType.Info);
+                EditorGUILayout.HelpBox("Choose a RenderStack profile in the first map scene.", MessageType.Info);
+                if (GUILayout.Button("Select RenderStack Profile"))
+                    TarkovTimeOfDayWindow.Open();
                 return;
             }
+
+            if (GUILayout.Button("Migrate Legacy Lighting to RenderStack"))
+                TarkovTimeOfDayWindow.Open();
 
             EditorGUILayout.Space();
             if (sky != null)

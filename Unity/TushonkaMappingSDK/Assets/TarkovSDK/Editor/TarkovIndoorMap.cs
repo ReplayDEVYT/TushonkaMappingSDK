@@ -71,7 +71,8 @@ namespace TarkovSDK.Editor
             trigger.AddComponent<IndoorTrigger>();
 
             int skies = SetSky(scenes, 1f, 0.5f);
-            var weatherScene = scenes.FirstOrDefault(s => TarkovWeatherBuilder.Find(s) != null);
+            var weatherScene = scenes.FirstOrDefault(s => TarkovRenderStack.Current(s) == TarkovRenderStack.DynamicSky ||
+                                                         TarkovWeatherBuilder.Find(s) != null);
             if (weatherScene.IsValid())
                 TarkovRainCover.GenerateWholeMap(weatherScene, bounds);
             Debug.Log($"[Tarkov SDK] '{def.MapId}' is entirely indoors: one indoor trigger of {bounds.size.x:0} x {bounds.size.y:0} x {bounds.size.z:0} m" +
@@ -83,6 +84,7 @@ namespace TarkovSDK.Editor
             int count = 0;
             foreach (var root in scenes.SelectMany(s => s.GetRootGameObjects()))
             {
+                if (TarkovRenderStack.IsArchived(root)) continue;
                 foreach (var sky in root.GetComponentsInChildren<TODSkySimple>(true))
                 {
                     sky._forceIndoor = forceIndoor;

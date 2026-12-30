@@ -20,7 +20,23 @@ namespace TarkovSDK.Editor
             if (TarkovSceneObjects.First<LocationScene>() != null &&
                 !EditorUtility.DisplayDialog("Tarkov SDK", "This scene already has a LocationScene. Add the skeleton anyway?", "Add", "Cancel"))
                 return;
-            CreateSkeleton();
+            var scene = EditorSceneManager.GetActiveScene();
+            var profile = TarkovRenderStack.Current(scene);
+            if (profile == null)
+            {
+                int choice = EditorUtility.DisplayDialogComplex("RenderStack", "Choose the lighting profile for the map.",
+                    "Outdoor (Dynamic Sky)", "Cancel", "Factory Day");
+                if (choice == 1) return;
+                profile = choice == 2 ? TarkovRenderStack.FactoryDay : TarkovRenderStack.DynamicSky;
+            }
+            try
+            {
+                CreateSkeleton(profile);
+            }
+            catch (System.InvalidOperationException ex)
+            {
+                EditorUtility.DisplayDialog("RenderStack", ex.Message, "OK");
+            }
         }
 
         [MenuItem("Tarkov SDK/Generation/Essential/Bake NavMesh", priority = 101)]
@@ -90,9 +106,13 @@ namespace TarkovSDK.Editor
             return changed;
         }
 
-        public static void CreateSkeleton()
+        public static void CreateSkeleton() => CreateSkeleton(null);
+
+        public static void CreateSkeleton(string profile)
         {
             var scene = EditorSceneManager.GetActiveScene();
+            profile ??= TarkovRenderStack.Current(scene) ?? TarkovRenderStack.DynamicSky;
+            TarkovRenderStack.Select(scene, profile);
 
             var location = new GameObject("LocationScene");
             location.AddComponent<LocationScene>();
@@ -113,7 +133,7 @@ namespace TarkovSDK.Editor
             settings.NightVisionEquatorColor = settings.EquatorColor;
             settings.NightVisionGroundColor = settings.GroundColor;
             settings.NightVisionAmbientIntensity = 0.6f;
-            settings.skybox = TarkovLightingRig.DefaultSkybox();
+            settings.skybox = null;
             settings.RainBounds = new Bounds(Vector3.zero, new Vector3(220f, 100f, 220f));
             // the camera's GlobalFog always applies these; an unset fogMode (0) fogs everything black
             settings.fog = true;
@@ -127,10 +147,6 @@ namespace TarkovSDK.Editor
             var environment = new GameObject("EnvironmentManager");
             environment.AddComponent<EFT.EnvironmentEffect.EnvironmentManager>();
             Undo.RegisterCreatedObjectUndo(environment, "Tarkov map skeleton");
-
-            // sun and ambient; without it BSG-shaded surfaces render black
-            if (TarkovLightingRig.Find(scene) == null)
-                Undo.RegisterCreatedObjectUndo(TarkovLightingRig.Create(scene), "Tarkov map skeleton");
 
             var surface = DefaultSurfaceMaterial();
             var geometry = new GameObject("Geometry");
