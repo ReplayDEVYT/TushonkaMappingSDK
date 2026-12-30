@@ -1,80 +1,29 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>mizmii.CustomMapLoader</RootNamespace>
-    <Nullable>disable</Nullable>
     <Authors>mizmii</Authors>
-    <AssemblyVersion>1.10.0</AssemblyVersion>
-    <FileVersion>$(AssemblyVersion)</FileVersion>
-    <Configurations>Debug;Release</Configurations>
-    <Version>$(AssemblyVersion)</Version>
-    <LangVersion>latest</LangVersion>
-    <FileAlignment>512</FileAlignment>
-    <Deterministic>true</Deterministic>
-    <SptRoot>C:\spt41</SptRoot>
-    <AssemblySearchPaths>
-      $(AssemblySearchPaths);
-      $(SptRoot)\EscapeFromTarkov_Data\Managed;
-      $(SptRoot)\BepInEx\core;
-      $(SptRoot)\BepInEx\plugins\spt;
-    </AssemblySearchPaths>
+    <Version>1.10.0</Version>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <NuGetAudit>false</NuGetAudit>
+    <GameRoot Condition="'$(GameRoot)'==''">$(SPT_ROOT)</GameRoot>
+    <BepRoot>$(GameRoot)\BepInEx</BepRoot>
+    <EnableDefaultItems>true</EnableDefaultItems>
   </PropertyGroup>
-
+  <PropertyGroup Condition="'$(EnableSdkDiagnostics)'=='true'">
+    <DefineConstants>$(DefineConstants);SDK_DIAGNOSTICS</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
-    <Reference Include="UnityEngine.PhysicsModule" />
-    <Reference Include="UnityEngine.AIModule" />
-    <Reference Include="UnityEngine.AudioModule" />
-    <Reference Include="UnityEngine.JSONSerializeModule" />
-    <Reference Include="0Harmony" />
-    <Reference Include="spt-common" />
-    <Reference Include="spt-reflection" />
-    <Reference Include="Assembly-CSharp" />
-    <Reference Include="DissonanceVoip" />
-    <Reference Include="BepInEx" />
-    <Reference Include="Comfort" />
-    <Reference Include="Comfort.Unity" />
-    <Reference Include="Newtonsoft.Json" />
-    <Reference Include="Sirenix.Serialization" />
-    <Reference Include="Unity.TextMeshPro" />
-    <Reference Include="UnityEngine" />
-    <Reference Include="UnityEngine.AssetBundleModule" />
-    <Reference Include="UnityEngine.CoreModule" />
-    <Reference Include="UnityEngine.IMGUIModule" />
-    <Reference Include="UnityEngine.ImageConversionModule" />
-    <Reference Include="UnityEngine.InputLegacyModule" />
-    <Reference Include="UnityEngine.TextRenderingModule" />
-    <Reference Include="UnityEngine.UI" />
-    <Reference Include="UnityEngine.UIModule" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- _Ref holds reference copies for browsing. As project items, its DLLs would win over the
-         HintPaths above during reference resolution, so keep them out of the build entirely. -->
+    <Compile Remove="Diagnostics\**\*.cs" Condition="'$(EnableSdkDiagnostics)'!='true'" />
     <Compile Remove="_Ref\**" />
-    <None Remove="_Ref\**" />
-    <Content Remove="_Ref\**" />
+    <Reference Include="$(BepRoot)\core\BepInEx.Core.dll;$(BepRoot)\core\BepInEx.Unity.IL2CPP.dll;$(BepRoot)\core\BepInEx.Unity.Common.dll;$(BepRoot)\core\Il2CppInterop.Runtime.dll;$(BepRoot)\core\Il2CppInterop.Common.dll;$(BepRoot)\core\0Harmony.dll;$(BepRoot)\plugins\sptushonka\SPTushonka.*.dll;$(BepRoot)\interop\*.dll">
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
-
-  <!-- the plugin gets its own folder so map bundles can sit next to it in bundles/ -->
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
-    <MakeDir Directories="$(SptRoot)\BepInEx\plugins\$(AssemblyName)" />
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(SptRoot)\BepInEx\plugins\$(AssemblyName)" />  </Target>
-
-  <Target Name="PackageModForDistribution" AfterTargets="Build" Condition="'both' != 'both'">
-    <PropertyGroup>
-      <ModName>$(AssemblyName)</ModName>
-      <ZipFileName>$(ModName).zip</ZipFileName>
-      <TempPackageDir>$(ProjectDir)obj\Package</TempPackageDir>
-      <ModPackageDir>$(TempPackageDir)\BepInEx\plugins</ModPackageDir>
-    </PropertyGroup>
-    <Message Text="--- Starting Mod packaging for distribution ---" Importance="high" />
-    <RemoveDir Directories="$(TempPackageDir)" />
-    <MakeDir Directories="$(ModPackageDir)" />
-    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ModPackageDir)" />
-    <ZipDirectory SourceDirectory="$(TempPackageDir)" DestinationFile="$(ProjectDir)$(ZipFileName)" Overwrite="true" />
-    <RemoveDir Directories="$(TempPackageDir)" />
-    <Message Text="--- Mod successfully packaged at: $(ProjectDir)$(ZipFileName) ---" Importance="high" />
+  <Target Name="CheckClientReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(BepRoot)\interop\Assembly-CSharp.dll') Or !Exists('$(BepRoot)\plugins\sptushonka\SPTushonka.Reflection.dll')" Text="Set GameRoot or SPT_ROOT to SPT 5.0.1. Start it once to generate the BepInEx interop assemblies." />
   </Target>
-
 </Project>

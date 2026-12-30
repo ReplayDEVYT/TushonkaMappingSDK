@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using EFT;
 using EFT.AnimationSequencePlayer;
 using EFT.Ballistics;
-using EFT.GlobalEvents;
+using Il2CppInterop.Runtime.Attributes;
 using EFT.HealthSystem;
 using EFT.UI;
 using TMPro;
@@ -65,7 +64,7 @@ namespace mizmii.CustomMapLoader.Features
                     Apply(change, health);
                     float until = Time.realtimeSinceStartup + Mathf.Max(0.1f, change.Interval);
                     while (Time.realtimeSinceStartup < until && !Stopped.Contains(key))
-                        await Task.Yield();
+                        await RaidFrame.Next;
                 }
             }
             finally
@@ -145,13 +144,10 @@ namespace mizmii.CustomMapLoader.Features
         }
     }
 
-    // Captions in the game's own caption view. SubtitlesView (the Lightkeeper's dialogue captions) only exists on the
-    // trader dialog screen, so a copy of it goes on an overlay canvas of our own at the bottom of the screen; lines go to
-    // it through the game's SubtitlesEvent, on a source of our own so the dialog screen's view ignores them. Its lines
-    // are localisation keys, and a key the locale doesn't have shows as itself, so plain text works.
+    // SPT 5 exposes the subtitle view directly. Clone it on a separate overlay
+    // and supply a clock relative to the moment the trigger fired.
     internal static class SdkCaptions
     {
-        private const ESubtitlesSource Source = (ESubtitlesSource)100;
         private static GameObject _canvas;
         private static SubtitlesView _view;
 
@@ -167,14 +163,32 @@ namespace mizmii.CustomMapLoader.Features
                 RaidFeatures.Notify(new FeatureConfig.Notification { Message = string.Join("\n", lines.Select(l => l.Key)), Icon = "Note", Duration = "Long", Sound = "None" });
                 return;
             }
-            GlobalEventsController.Instance.CreateCommonEvent<SubtitlesEvent>().Invoke(Source, lines);
+            var nativeLines = new Il2CppSystem.Collections.Generic.List<SubtitleParams>(lines.Count);
+            foreach (var line in lines)
+                nativeLines.Add(line);
+            double started = Time.unscaledTime;
+            ShowLines(nativeLines, started);
+        }
+
+        private static async void ShowLines(Il2CppSystem.Collections.Generic.List<SubtitleParams> lines, double started)
+        {
+            try
+            {
+                await RaidFrame.Complete(_view.ShowSubtitles(lines, () => Time.unscaledTime - started));
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception e)
+            {
+                Plugin.LogSource.LogWarning($"Map features: caption playback failed: {e.Message}");
+            }
         }
 
         private static SubtitlesView View()
         {
             if (_view != null)
                 return _view;
-            var source = MonoBehaviourSingleton<CommonUI>.Instantiated ? MonoBehaviourSingleton<CommonUI>.Instance.TraderDialogScreen?._subtitlesView : null;
+            var source = Resources.FindObjectsOfTypeAll<SubtitlesView>()
+                .FirstOrDefault(view => view != null && view._textField != null);
             if (source == null)
                 return null;
             _canvas = new GameObject("SDK Captions");
@@ -188,14 +202,14 @@ namespace mizmii.CustomMapLoader.Features
             var copy = Object.Instantiate(source.gameObject, _canvas.transform, false);
             copy.name = "Captions";
             // bottom centre, above the hotbar
-            var rect = (RectTransform)copy.transform;
+            var rect = copy.transform.Cast<RectTransform>();
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
             rect.pivot = new Vector2(0.5f, 0f);
             rect.anchoredPosition = new Vector2(0f, 150f);
             rect.sizeDelta = new Vector2(CaptionFitter.MaxWidth, 120f);
             _view = copy.GetComponent<SubtitlesView>();
-            copy.AddComponent<CaptionFitter>().Init(rect, _view._textField);
-            _view.Show(Source);
+            Plugin.Attach<CaptionFitter>(copy).Init(rect, _view._textField);
+            copy.SetActive(true);
             return _view;
         }
 
@@ -204,12 +218,15 @@ namespace mizmii.CustomMapLoader.Features
         // changes, keeping the text's own padding, with the lines centred.
         private sealed class CaptionFitter : MonoBehaviour
         {
+            public CaptionFitter(IntPtr ptr) : base(ptr) { }
+
             public const float MaxWidth = 1400f;
             private RectTransform _rect;
             private TMP_Text _text;
             private Vector2 _padding;
             private string _last;
 
+            [HideFromIl2Cpp]
             public void Init(RectTransform rect, TMP_Text text)
             {
                 _rect = rect;

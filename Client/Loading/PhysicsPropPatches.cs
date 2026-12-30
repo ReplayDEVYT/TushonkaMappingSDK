@@ -1,6 +1,6 @@
 using System.Reflection;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Loading
@@ -48,7 +48,7 @@ namespace mizmii.CustomMapLoader.Loading
             {
                 if (body == null || body.isKinematic || body.IsSleeping())
                     continue;
-                if (body.velocity.sqrMagnitude < RestingSpeed * RestingSpeed && body.angularVelocity.sqrMagnitude < RestingSpin * RestingSpin)
+                if (body.linearVelocity.sqrMagnitude < RestingSpeed * RestingSpeed && body.angularVelocity.sqrMagnitude < RestingSpin * RestingSpin)
                     body.Sleep();
             }
         }
@@ -64,9 +64,6 @@ namespace mizmii.CustomMapLoader.Loading
     // props too: the blast swaps their intact piece for the loose chunks and throws those.
     internal class PhysicsPropExplosionPatch : ModulePatch
     {
-        private static readonly FieldInfo Instance = AccessTools.Field(typeof(SmallPhysicsSystem), "_instance");
-        private static readonly FieldInfo Objects = AccessTools.Field(typeof(SmallPhysicsSystem), "_smallPhysicsObjects");
-
         protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(EFT.ExplosionSharedMethods), nameof(EFT.ExplosionSharedMethods.Explosion));
 
         [PatchPostfix]
@@ -75,9 +72,9 @@ namespace mizmii.CustomMapLoader.Loading
             if (!MapRegistry.IsCustomMapActive() || grenadeItem == null || grenadeItem.IsDummy)
                 return;
             // the system's own getter would make one when the map has no props
-            var system = Instance?.GetValue(null) as SmallPhysicsSystem;
-            if (system == null || !(Objects?.GetValue(system) is System.Collections.Generic.List<SmallPhysicsObject> list))
-                return;
+            var system = SmallPhysicsSystem._instance;
+            var list = system == null ? null : system._smallPhysicsObjects;
+            if (list == null || list.Count == 0) return;
             // a breaking hole wakes its chunks, which add themselves to the list
             foreach (var prop in list.ToArray())
             {

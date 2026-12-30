@@ -1,6 +1,6 @@
 using System.Reflection;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Loading

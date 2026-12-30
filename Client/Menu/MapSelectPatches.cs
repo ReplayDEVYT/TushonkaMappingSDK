@@ -6,8 +6,10 @@ using EFT;
 using EFT.UI;
 using EFT.UI.Matchmaker;
 using HarmonyLib;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using JsonType;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -39,20 +41,30 @@ namespace mizmii.CustomMapLoader.Menu
 
     internal class MapSelectShowPatch : ModulePatch
     {
-        private static readonly AccessTools.FieldRef<MatchMakerSelectionLocationScreen, IEftSession> Session =
-            AccessTools.FieldRefAccess<MatchMakerSelectionLocationScreen, IEftSession>("_session");
+        private static MapPager _pager;
 
         protected override MethodBase GetTargetMethod() =>
-            AccessTools.Method(typeof(MatchMakerSelectionLocationScreen), nameof(MatchMakerSelectionLocationScreen.ShowInternal));
+            AccessTools.DeclaredMethod(typeof(MatchMakerSelectionLocationScreen),
+                nameof(MatchMakerSelectionLocationScreen.ShowInternal), new[] { typeof(RaidSettings) });
 
         [PatchPrefix]
-        private static void Prefix(MatchMakerSelectionLocationScreen __instance, RaidSettings raidSettings, out LocationSettings.LocationPath[] __state)
+        private static void Prefix(MatchMakerSelectionLocationScreen __instance, RaidSettings __0,
+            out Il2CppReferenceArray<LocationSettings.LocationPath> __state)
         {
+            var raidSettings = __0;
             __state = null;
             try
             {
+                // In 48982 the initial OnLocationSelected call is inlined here.
+                SingleTimePanelPatch.Restore();
                 bool eventMode = (raidSettings.transitionType & ELocationTransition.Event) != 0;
                 MapPages.Active = !eventMode && MenuConfig.PageCount > 1;
+                if (MapPages.Active && (__instance._pocketMapButton == null || __instance._subCaption == null))
+                {
+                    // A UI replacement without our button template must still expose every map.
+                    MapPages.Active = false;
+                    Plugin.LogSource.LogWarning("Map pages: missing navigation controls, showing all locations on the same page");
+                }
                 if (!MapPages.Active)
                 {
                     MapPages.Current = 0;
@@ -63,11 +75,11 @@ namespace mizmii.CustomMapLoader.Menu
                 MapPages.Current = Mathf.Clamp(MapPages.Current, 0, MenuConfig.PageCount - 1);
 
                 // paths join locations by _Id; keep the ones with both ends on this page
-                var settings = Session(__instance)?.LocationSettings;
+                var settings = __instance._session?.LocationSettings;
                 if (settings?.paths == null)
                     return;
                 __state = settings.paths;
-                settings.paths = settings.paths.Where(p =>
+                settings.paths = __state.Where(p => p != null && p.Source != null && p.Destination != null &&
                     settings.locations.TryGetValue(p.Source, out var source) && MapPages.OnPage(source) &&
                     settings.locations.TryGetValue(p.Destination, out var destination) && MapPages.OnPage(destination)).ToArray();
             }
@@ -78,22 +90,30 @@ namespace mizmii.CustomMapLoader.Menu
             }
         }
 
+        [PatchPostfix]
+        private static void ApplyInitialTime(MatchMakerSelectionLocationScreen __instance) =>
+            SingleTimePanelPatch.Apply(__instance, __instance.SelectedLocation);
+
         // a finalizer runs even when the screen's build throws, so the full path list always comes back
         [PatchFinalizer]
-        private static void Finalizer(MatchMakerSelectionLocationScreen __instance, LocationSettings.LocationPath[] __state)
+        private static void Finalizer(MatchMakerSelectionLocationScreen __instance,
+            Il2CppReferenceArray<LocationSettings.LocationPath> __state)
         {
             if (__state != null)
             {
-                var settings = Session(__instance)?.LocationSettings;
+                var settings = __instance._session?.LocationSettings;
                 if (settings != null)
                     settings.paths = __state;
             }
             try
             {
-                var pager = __instance.GetComponent<MapPager>();
-                if (pager == null)
-                    pager = __instance.gameObject.AddComponent<MapPager>();
-                pager.Refresh(__instance);
+                // The pager has no Unity lifecycle methods. Keep it in managed
+                // memory instead of injecting another native MonoBehaviour.
+                if (_pager != null && !_pager.Owns(__instance))
+                    _pager = null;
+                if (MapPages.Active)
+                    _pager ??= new MapPager();
+                _pager?.Refresh(__instance);
             }
             catch (Exception e)
             {
@@ -105,13 +125,14 @@ namespace mizmii.CustomMapLoader.Menu
     internal class DisplayLocationPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod() =>
-            AccessTools.Method(typeof(MatchMakerSelectionLocationScreen), nameof(MatchMakerSelectionLocationScreen.DisplayLocation));
+            AccessTools.DeclaredMethod(typeof(MatchMakerSelectionLocationScreen),
+                nameof(MatchMakerSelectionLocationScreen.DisplayLocation), new[] { typeof(LocationSettings.Location) });
 
         [PatchPostfix]
-        private static void Postfix(LocationSettings.Location location, ref bool __result)
+        private static void Postfix(LocationSettings.Location __0, ref bool __result)
         {
             if (__result && MapPages.Active)
-                __result = MapPages.OnPage(location);
+                __result = MapPages.OnPage(__0);
         }
     }
 
@@ -128,22 +149,28 @@ namespace mizmii.CustomMapLoader.Menu
         private static readonly Dictionary<Image, string> Wanted = new Dictionary<Image, string>();
 
         protected override MethodBase GetTargetMethod() =>
-            AccessTools.Method(typeof(LocationButton), nameof(LocationButton.Show));
+            AccessTools.DeclaredMethod(typeof(LocationButton), nameof(LocationButton.Show));
 
         [PatchPostfix]
-        private static void Postfix(LocationButton __instance, LocationSettings.Location location)
+        private static void Postfix(LocationButton __instance, LocationSettings.Location __0)
         {
             var dot = __instance._availableIcon != null ? __instance._availableIcon.GetComponent<Image>() : null;
             if (dot == null)
                 return;
-            var icon = MenuConfig.IconOf(location?.Id);
-            Wanted[dot] = icon;
+            var icon = MenuConfig.IconOf(__0?.Id);
+            Wanted.Remove(dot);
+            if (icon == null && dot.transform.Find(IconName) == null)
+                return;
             Show(dot, null);
             if (icon == null)
                 return;
+            Wanted[dot] = icon;
             MenuConfig.GetSprite(icon, sprite =>
             {
-                if (dot != null && Wanted.TryGetValue(dot, out var wanted) && wanted == icon)
+                if (!Wanted.TryGetValue(dot, out var wanted) || wanted != icon)
+                    return;
+                Wanted.Remove(dot);
+                if (dot != null)
                     Show(dot, sprite);
             });
         }
@@ -162,9 +189,9 @@ namespace mizmii.CustomMapLoader.Menu
             }
             if (image == null)
             {
-                var go = new GameObject(IconName, typeof(RectTransform), typeof(Image));
+                var go = new GameObject(IconName, Il2CppType.Of<RectTransform>(), Il2CppType.Of<Image>());
                 go.transform.SetParent(dot.transform, false);
-                var rect = (RectTransform)go.transform;
+                var rect = go.GetComponent<RectTransform>();
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
                 rect.anchoredPosition = Vector2.zero;
                 rect.sizeDelta = new Vector2(IconSize, IconSize);
@@ -179,17 +206,17 @@ namespace mizmii.CustomMapLoader.Menu
     }
 
     // The page buttons, the page's name and the background, kept on the screen's object
-    internal class MapPager : MonoBehaviour
+    internal sealed class MapPager
     {
-        private static readonly FieldInfo ScreenControllerField = AccessTools.Field(typeof(MatchMakerSelectionLocationScreen), "ScreenController");
-        private static readonly AccessTools.FieldRef<MatchMakerSelectionLocationScreen, RaidSettings> RaidSettingsOf =
-            AccessTools.FieldRefAccess<MatchMakerSelectionLocationScreen, RaidSettings>("_raidSettings");
+        public bool Owns(MatchMakerSelectionLocationScreen screen) => _screen != null && _screen == screen;
 
         private MatchMakerSelectionLocationScreen _screen;
         private Image _map;
         private AspectRatioFitter _fitter;
         private Sprite _tarkovMap;
         private float _tarkovAspect = 1f;
+        private Vector3 _originalScale;
+        private Color _originalTint;
         private DefaultUIButton _previous, _next;
         private TextMeshProUGUI _title;
         private string _background;
@@ -197,8 +224,12 @@ namespace mizmii.CustomMapLoader.Menu
         public void Refresh(MatchMakerSelectionLocationScreen screen)
         {
             // built the first time there are pages to turn
-            if (_screen == null && (!MapPages.Active || !Build(screen)))
-                return;
+            if (_screen == null)
+            {
+                if (!MapPages.Active)
+                    return;
+                Build(screen);
+            }
             bool active = MapPages.Active;
             _previous.gameObject.SetActive(active);
             _next.gameObject.SetActive(active);
@@ -209,7 +240,7 @@ namespace mizmii.CustomMapLoader.Menu
             ShowBackground(pack?.Background);
         }
 
-        private bool Build(MatchMakerSelectionLocationScreen screen)
+        private void Build(MatchMakerSelectionLocationScreen screen)
         {
             // the picture: the nearest parent of the location buttons with an AspectRatioFitter
             for (var t = screen._locationButtonsContainer; t != null && t != screen.transform; t = t.parent)
@@ -217,12 +248,16 @@ namespace mizmii.CustomMapLoader.Menu
                     break;
             if (_map == null || _fitter == null)
             {
-                Plugin.LogSource.LogWarning("Map pages: the map select screen's map picture was not found");
-                return false;
+                Plugin.LogSource.LogWarning("Map pages: keeping the original background because the map picture was not found");
+            }
+            else
+            {
+                _tarkovMap = _map.sprite;
+                _tarkovAspect = _fitter.aspectRatio;
+                _originalScale = _map.rectTransform.localScale;
+                _originalTint = _map.color;
             }
             _screen = screen;
-            _tarkovMap = _map.sprite;
-            _tarkovAspect = _fitter.aspectRatio;
 
             // in the bottom row with the game's own buttons (MAP at -300, NEXT/BACK in the middle, READY
             // at +300), further out on each side; the space above the map is off-screen at 1080p
@@ -230,27 +265,26 @@ namespace mizmii.CustomMapLoader.Menu
             _next = PageButton("MapPageNext", "NEXT", 1);
 
             // the page's name as a third line under SELECT LOCATION and the game mode, in their layout group
-            _title = Instantiate(screen._subCaption, screen._subCaption.transform.parent, false);
+            _title = UnityEngine.Object.Instantiate(screen._subCaption, screen._subCaption.transform.parent, false);
             _title.name = "MapPageTitle";
             _title.transform.SetAsLastSibling();
             _title.fontSize = 22f;
             _title.alignment = TextAlignmentOptions.Center;
             _title.enableWordWrapping = false;
-            return true;
         }
 
         private DefaultUIButton PageButton(string name, string text, int direction)
         {
             var template = _screen._pocketMapButton;
-            var button = Instantiate(template, template.transform.parent, false);
+            var button = UnityEngine.Object.Instantiate(template, template.transform.parent, false);
             button.name = name;
             button.gameObject.SetActive(true);
             button.OnClick.RemoveAllListeners();
-            button.OnClick.AddListener(() => Turn(direction));
+            button.OnClick.AddListener((UnityEngine.Events.UnityAction)(() => Turn(direction)));
             button.SetRawText(text, button.HeaderSize);
             // the inner edge 470 from the centre, growing outwards as the label sizes the button
-            var rect = (RectTransform)button.transform;
-            var origin = ((RectTransform)template.transform).anchoredPosition;
+            var rect = button.GetComponent<RectTransform>();
+            var origin = template.GetComponent<RectTransform>().anchoredPosition;
             rect.pivot = new Vector2(direction < 0 ? 1f : 0f, rect.pivot.y);
             rect.anchoredPosition = new Vector2(470f * direction, origin.y);
             return button;
@@ -263,10 +297,10 @@ namespace mizmii.CustomMapLoader.Menu
                 int count = MenuConfig.PageCount;
                 MapPages.Current = ((MapPages.Current + direction) % count + count) % count;
                 // a selection left on another page would stay picked out of sight
-                var raidSettings = RaidSettingsOf(_screen);
+                var raidSettings = _screen._raidSettings;
                 if (raidSettings?.SelectedLocation != null && !MapPages.OnPage(raidSettings.SelectedLocation))
                     raidSettings.SelectedLocation = null;
-                var controller = (MatchMakerSelectionLocationScreen.SelectionLocationScreenController)ScreenControllerField.GetValue(_screen);
+                var controller = _screen.ScreenController;
                 MapPages.Turning = true;
                 _screen.Show(controller);
             }
@@ -282,7 +316,11 @@ namespace mizmii.CustomMapLoader.Menu
 
         private void ShowBackground(string background)
         {
+            if (_map == null || _fitter == null)
+                return;
             _background = background;
+            _map.rectTransform.localScale = _originalScale;
+            _map.color = _originalTint;
             if (background == null)
             {
                 _map.sprite = _tarkovMap;
@@ -292,7 +330,7 @@ namespace mizmii.CustomMapLoader.Menu
             MenuConfig.GetSprite(background, sprite =>
             {
                 // the page may have turned while the picture loaded
-                if (this == null || _background != background)
+                if (_screen == null || _map == null || _fitter == null || _background != background)
                     return;
                 if (sprite == null)
                 {
@@ -301,7 +339,14 @@ namespace mizmii.CustomMapLoader.Menu
                     return;
                 }
                 _map.sprite = sprite;
-                _fitter.aspectRatio = sprite.rect.width / sprite.rect.height;
+                // The location buttons belong to the same rect. Fit the entire page,
+                // including its hit targets, within the space reserved for the world map.
+                float aspect = sprite.rect.width / Mathf.Max(1f, sprite.rect.height);
+                _fitter.aspectRatio = aspect;
+                float scale = Mathf.Min(1f, _tarkovAspect / aspect);
+                _map.rectTransform.localScale = new Vector3(_originalScale.x * scale,
+                    _originalScale.y * scale, _originalScale.z);
+                _map.color = new Color(_originalTint.r, _originalTint.g, _originalTint.b, _originalTint.a * 0.8f);
             });
         }
     }

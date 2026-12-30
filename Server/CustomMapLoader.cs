@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using SPTarkov.Common.Models.Logging;
@@ -23,7 +24,7 @@ namespace mizmii.CustomMapLoader;
 //   locale.json       optional: { "Name": "...", "Description": "...", "Keys": { "<key>": "<text>" } }
 //   menu.json         optional: map select screen settings and pictures (see MapMenu.cs)
 //
-// SPT 4.1's LocationTable.GetDictionary() returns the live dictionary that GetLocation and the
+// SPT 5.0.1's LocationTable.GetDictionary() returns the live dictionary that GetLocation and the
 // client's location list read, so adding an entry is enough to make the map selectable.
 // (Registration path documented by ManimalIcebreaker's STANDALONE-LOCATION.md.)
 [Injectable(TypePriority = OnLoadOrder.Preload + 90000)]
@@ -193,16 +194,27 @@ public class CustomMapLoader(
             return;
         }
 
-        var locationBase = await jsonUtil.DeserializeFromFileAsync<LocationBase>(basePath, cancellationToken)
+        // The 4.x SDK does not emit SPT 5's quest, variant and offline raid flags.
+        // Supply neutral defaults in memory, leaving explicit map settings untouched.
+        var metadata = JsonNode.Parse(await File.ReadAllTextAsync(basePath, cancellationToken),
+            documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip }) as JsonObject
+            ?? throw new InvalidDataException("base.json must contain a location object");
+        metadata.TryAdd("HighLevelLocationId", "");
+        metadata.TryAdd("LockedByQuest", false);
+        metadata.TryAdd("HiddenWhenLockedByQuest", false);
+        metadata.TryAdd("ForceOfflineRaidInPVE", false);
+        metadata.TryAdd("SavageForceOfflineRaidInPVE", false);
+        metadata.TryAdd("SavageForceOnlineRaidInPVE", false);
+        metadata.TryAdd("EnableTraining", true);
+        var locationBase = metadata.Deserialize<LocationBase>(JsonUtil.JsonSerializerOptionsNoIndent)
                            ?? throw new InvalidDataException("base.json could not be parsed");
         if (!string.Equals(locationBase.Id, mapId, StringComparison.Ordinal))
             throw new InvalidDataException($"base.json Id '{locationBase.Id}' must equal the folder name '{mapId}'");
         EnsureAvailable(mapId, locationBase.IdField);
         // the map maker's Lots of Loot setting (base.json "LotsOfLoot", from the SDK's Server Data Editor)
         LotsOfLootCompat.MapSetting? lotsOfLootSetting = null;
-        using (var raw = JsonDocument.Parse(await File.ReadAllTextAsync(basePath, cancellationToken)))
-            if (raw.RootElement.TryGetProperty("LotsOfLoot", out var lol) && lol.ValueKind == JsonValueKind.Object)
-                lotsOfLootSetting = lol.Deserialize<LotsOfLootCompat.MapSetting>();
+        if (metadata["LotsOfLoot"] is JsonObject lol)
+            lotsOfLootSetting = lol.Deserialize<LotsOfLootCompat.MapSetting>();
         lotsOfLoot.Register(mapId, lotsOfLootSetting);
 
         // the bundle keys the client plugin serves, as built by the SDK
@@ -457,7 +469,10 @@ public class CustomMapLoader(
             foreach (var type in _containerTypes)
                 if (!merged.ContainsKey(type))
                 {
-                    logger.Warning($"[MappingSDK] No retail map has loot for container type {type}; those containers open empty");
+                    // New containers (e.g. the gear stash) receive a per-map
+                    // definition in MapStaticLoot after this shared fallback.
+                    if (!_customContainerTypes.Contains(type))
+                        logger.Warning($"[MappingSDK] No retail loot for container type {type}. Falling back to an empty container.");
                     merged[type] = new StaticLootDetails
                     {
                         ItemCountDistribution = [new ItemCountDistribution { Count = 0, RelativeProbability = 1 }],
@@ -700,8 +715,7 @@ public class CustomMapLoader(
     // per-map config lookups that otherwise miss for an unknown location id
     private void ConfigureLocation(string mapId)
     {
-        if (locationConfig.ScavRaidTimeSettings.Maps.TryGetValue(DonorLocation, out var raidTime))
-            locationConfig.ScavRaidTimeSettings.Maps.TryAdd(mapId, cloner.Clone(raidTime)!);
+        // SPT 5 no longer keeps a per-location ScavRaidTimeSettings table.
         locationConfig.StaticLootMultiplier.TryAdd(mapId, 1);
         locationConfig.LooseLootMultiplier.TryAdd(mapId, 1);
 

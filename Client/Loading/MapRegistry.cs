@@ -31,6 +31,7 @@ namespace mizmii.CustomMapLoader.Loading
             BundleRoot = Path.Combine(Path.GetDirectoryName(pluginDllPath) ?? ".", "bundles");
             BundleFiles.Clear();
             MapIds.Clear();
+            SceneNames.Clear();
             if (!Directory.Exists(BundleRoot))
                 return;
 
@@ -61,8 +62,11 @@ namespace mizmii.CustomMapLoader.Loading
 
         public static void RegisterScenes(AssetBundle bundle)
         {
-            foreach (var path in bundle.GetAllScenePaths())
-                SceneNames.Add(Path.GetFileNameWithoutExtension(path));
+            var paths = bundle.GetAllScenePaths();
+            if (paths == null) return;
+            foreach (string path in paths)
+                if (!string.IsNullOrEmpty(path))
+                    SceneNames.Add(Path.GetFileNameWithoutExtension(path));
         }
 
         public static bool IsCustomScene(Scene scene) => SceneNames.Contains(scene.name);

@@ -2,7 +2,7 @@ using System.Reflection;
 using EFT;
 using HarmonyLib;
 using mizmii.CustomMapLoader.Loading;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.AI

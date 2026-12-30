@@ -2,9 +2,8 @@ using System.Reflection;
 using EFT;
 using EFT.Interactive;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
-using UnityEngine.Audio;
 
 namespace mizmii.CustomMapLoader.Loading
 {
@@ -16,16 +15,16 @@ namespace mizmii.CustomMapLoader.Loading
     //  - BarbedWireSoundPatch: BarbedWire.PlaySound plays its SoundBank unchecked on every touch
     internal class NullClipPatch : ModulePatch
     {
-        protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BetterAudio), nameof(BetterAudio.PlayAtPoint), new[]
+        protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BetterAudio), nameof(BetterAudio.PlayAtPointDelayed), new[]
         {
-            typeof(Vector3), typeof(AudioClip), typeof(float), typeof(BetterAudio.AudioSourceGroupType), typeof(int), typeof(float),
-            typeof(EOcclusionTest), typeof(AudioMixerGroup), typeof(bool),
+            typeof(Vector3), typeof(AudioClip), typeof(BetterAudio.AudioSourceGroupType), typeof(int),
+            typeof(float), typeof(PlayOptions).MakeByRefType(),
         });
 
         [PatchPrefix]
-        private static bool Prefix(AudioClip clip, ref BetterSource __result)
+        private static bool Prefix(AudioClip __1, ref BetterSource __result)
         {
-            if (clip != null || !MapRegistry.IsCustomMapActive())
+            if (__1 != null || !MapRegistry.IsCustomMapActive())
                 return true;
             __result = null;
             return false;
@@ -36,14 +35,14 @@ namespace mizmii.CustomMapLoader.Loading
     {
         protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BetterAudio), nameof(BetterAudio.PlayAtPoint), new[]
         {
-            typeof(Vector3), typeof(AudioClip), typeof(BetterAudio.AudioSourceGroupType), typeof(int), typeof(float), typeof(EOcclusionTest),
-            typeof(AudioMixerGroup), typeof(bool), typeof(bool), typeof(bool), typeof(bool),
+            typeof(Vector3), typeof(AudioClip), typeof(BetterAudio.AudioSourceGroupType), typeof(int),
+            typeof(PlayOptions).MakeByRefType(), typeof(float),
         });
 
         [PatchPrefix]
-        private static bool Prefix(AudioClip clip, ref BetterSource __result)
+        private static bool Prefix(AudioClip __1, ref BetterSource __result)
         {
-            if (clip != null || !MapRegistry.IsCustomMapActive())
+            if (__1 != null || !MapRegistry.IsCustomMapActive())
                 return true;
             __result = null;
             return false;
@@ -55,6 +54,6 @@ namespace mizmii.CustomMapLoader.Loading
         protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(BarbedWire), nameof(BarbedWire.PlaySound));
 
         [PatchPrefix]
-        private static bool Prefix(BarbedWire __instance) => __instance._soundBank != null;
+        private static bool Prefix(BarbedWire __instance) => __instance._soundBank != null || !MapRegistry.IsCustomMapActive();
     }
 }

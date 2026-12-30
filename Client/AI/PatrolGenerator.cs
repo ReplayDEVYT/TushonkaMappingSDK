@@ -175,7 +175,7 @@ namespace mizmii.CustomMapLoader.AI
                 sub.CanUseByBoss = point.CanUseByBoss;
                 subs.Add(sub);
             }
-            point.subPoints = subs;
+            point.subPoints = subs.ToNative();
         }
 
         // PatrollingData ignores the path status when walking to a point, so an unreachable point

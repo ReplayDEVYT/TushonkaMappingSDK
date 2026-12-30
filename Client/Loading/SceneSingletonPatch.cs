@@ -3,7 +3,7 @@ using Comfort.Common;
 using EFT;
 using EFT.EnvironmentEffect;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Loading
@@ -43,7 +43,7 @@ namespace mizmii.CustomMapLoader.Loading
                 Plugin.LogSource.LogWarning("Custom map has no EnvironmentManager; added one (the whole map counts as outdoors). Rebuild the map with the current SDK.");
             }
 
-            if (CullingManager.Instance == null)
+            if (Object.FindFirstObjectByType<CullingManager>() == null)
             {
                 new GameObject("SDK_CullingManager").AddComponent<CullingManager>();
                 Plugin.Verbose("Added CullingManager for the custom map");
@@ -70,7 +70,7 @@ namespace mizmii.CustomMapLoader.Loading
         [PatchPrefix]
         private static void Prefix()
         {
-            if (!MapRegistry.IsCustomMapActive() || Object.FindObjectOfType<AIStationaryController>() != null)
+            if (!MapRegistry.IsCustomMapActive() || Object.FindFirstObjectByType<AIStationaryController>() != null)
                 return;
             new GameObject("SDK_AIStationaryController").AddComponent<AIStationaryController>();
             Plugin.LogSource.LogWarning("Custom map has no AIStationaryController; added an empty one. Rebuild the map with the current SDK.");

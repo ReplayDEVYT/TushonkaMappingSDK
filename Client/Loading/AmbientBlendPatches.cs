@@ -1,13 +1,45 @@
+using System.Linq;
 using System.Reflection;
 using Audio.AmbientSubsystem;
 using Audio.Extensions;
 using Audio.SpatialSystem;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Loading
 {
+    // The 5.x portal blender requires an initialized spatial system. Older maps can
+    // contain the component without its bake. Leave the other blenders and ambient
+    // players in the normal Init/ManualUpdate lifecycle. AmbientMixerDriver handles
+    // indoor/outdoor transitions from the map's environment triggers instead.
+    internal sealed class LegacyAmbientBlendPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.DeclaredMethod(typeof(AmbientAudioSystem), nameof(AmbientAudioSystem.Init), System.Type.EmptyTypes);
+
+        [PatchPrefix]
+        private static void Prefix(AmbientAudioSystem __instance)
+        {
+            if (!MonoBehaviourSingleton<SpatialAudioSystem>.Instantiated ||
+                !SpatialAudioInitPatch.HasNoBake(MonoBehaviourSingleton<SpatialAudioSystem>.Instance))
+                return;
+
+            var blenders = __instance._soundBlenders;
+            if (blenders == null || blenders.Length == 0)
+            {
+                Plugin.LogSource.LogWarning("Legacy ambient audio: no sound blenders registered before Init.");
+                return;
+            }
+
+            var remaining = blenders.Where(b => b == null || b.TryCast<EnvironmentSoundBlendSystem>() == null).ToArray();
+            if (remaining.Length == blenders.Length)
+                return;
+            __instance._soundBlenders = remaining;
+            Plugin.LogSource.LogInfo($"Legacy ambient audio: using environment triggers without portals, retaining {remaining.Length} of {blenders.Length} blenders.");
+        }
+    }
+
     // The game's EnvironmentSoundBlendSystem sets the outdoor ambience straight to full the moment the player
     // is in no indoor room, and on coming back in starts its fade down from full. Retail rooms are hand-placed
     // and seamless; generated ones can leave a gap (a doorway, a stair landing) where the player is outdoors
@@ -20,14 +52,14 @@ namespace mizmii.CustomMapLoader.Loading
                 new[] { typeof(ISpatialAudioRoom), typeof(EAudioRoomTypeMask), typeof(int) });
 
         [PatchPrefix]
-        private static bool Prefix(EnvironmentSoundBlendSystem __instance, ISpatialAudioRoom __0, EAudioRoomTypeMask __1, int __2, EAudioRoomTypeMask ____currentRoomType)
+        private static bool Prefix(EnvironmentSoundBlendSystem __instance, ISpatialAudioRoom __0, EAudioRoomTypeMask __1, int __2)
         {
             if (!MapRegistry.IsCustomMapActive())
                 return true;
-            var delay = __instance.GetComponent<RoomExitDelay>() ?? __instance.gameObject.AddComponent<RoomExitDelay>();
+            var delay = AmbientAudio.FindAttached<RoomExitDelay>(__instance) ?? Plugin.Attach<RoomExitDelay>(__instance.gameObject);
             if (delay.Replaying)
                 return true;
-            if (____currentRoomType.IsIndoor() && __1.IsOutdoor())
+            if (__instance._currentRoomType.IsIndoor() && __1.IsOutdoor())
             {
                 delay.Defer(__0, __1, __2);
                 return false;
@@ -39,6 +71,8 @@ namespace mizmii.CustomMapLoader.Loading
 
     internal class RoomExitDelay : MonoBehaviour
     {
+        public RoomExitDelay(System.IntPtr pointer) : base(pointer) { }
+
         private const float Delay = 0.35f; // a step through a gap between rooms is shorter
 
         public bool Replaying { get; private set; }

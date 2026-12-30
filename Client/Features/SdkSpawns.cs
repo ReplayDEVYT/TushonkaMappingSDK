@@ -16,8 +16,8 @@ namespace mizmii.CustomMapLoader.Features
     // Triggered spawns and mortar strikes. Unlike the player features these act for whoever fires the trigger, once per
     // raid (not per player) when Once:
     //  - bots: BotCreationData for the role, difficulty and count (profiles from the server, as any bot), a position per
-    //    bot from the points, then BotSpawner.method_10 into the nearest bot zone, as BotSpawner.method_7 does for wave
-    //    spawns (it counts them into _inSpawnProcess first; ActivateBotCallback takes each one off). Their core point is
+    //    bot from the points, then BotSpawner.ActivateBotFromPool into the nearest bot zone. A successful activation
+    //    decrements _inSpawnProcess in the game's callback. Their core point is
     //    0, which StartCorePointPatch replaces with the nearest generated one
     //  - loot: ItemFactory.GetPresetItem (a weapon's default preset, else the bare item) dropped with GameWorld.ThrowItem
     //    at rest, or SetupItem (kinematic) without gravity
@@ -42,7 +42,7 @@ namespace mizmii.CustomMapLoader.Features
         {
             if (_host == null)
             {
-                var utils = AccessTools.TypeByName("Fika.Core.Main.Utils.FikaBackendUtils");
+                var utils = OptionalType.Find("Fika.Core.Main.Utils.FikaBackendUtils");
                 var property = utils != null ? AccessTools.Property(utils, "IsServer") : null;
                 _host = property == null || (bool)property.GetValue(null);
             }
@@ -55,7 +55,7 @@ namespace mizmii.CustomMapLoader.Features
         {
             float until = Time.time + seconds;
             while (Time.time < until)
-                await Task.Yield();
+                await RaidFrame.Next;
         }
 
         private static List<(Vector3 Position, Quaternion Rotation)> Points(List<FeatureConfig.SpawnPoint> points) =>
@@ -95,7 +95,10 @@ namespace mizmii.CustomMapLoader.Features
                 if (link.AsGroup && count > 1)
                     spawnParams.ShallBeGroup = new ShallBeGroupParams(true, true, count);
 
-                var data = await BotCreationData.Create(new GetProfileDataParams(side, role, difficulty, 0f, spawnParams), spawner._botCreator, count, spawner);
+                var token = spawner.GetCancelToken();
+                var data = await RaidFrame.Result(BotCreationData.Create(new GetProfileDataParams(side, role, difficulty, 0f, spawnParams), spawner._botCreator, count, spawner));
+                if (token.IsCancellationRequested)
+                    return;
                 if (data == null)
                 {
                     Plugin.LogSource.LogWarning($"Map features: bot spawn '{link.TriggerId}': the server gave no {role} profiles");
@@ -110,7 +113,11 @@ namespace mizmii.CustomMapLoader.Features
                     return;
                 }
                 spawner._inSpawnProcess += data.Count;
-                spawner.method_10(zone, data, null, spawner.GetCancelToken());
+                spawner.ActivateBotFromPool(zone, data, null, token, new BotSpawnBossAndGroupParams
+                {
+                    IsBoss = data.IsBossOrFollowerByTime(),
+                    ShallBeGroup = link.AsGroup && count > 1
+                });
                 Plugin.Verbose($"Map features: spawning {data.Count} {role} ({difficulty}) in {zone.name}");
             }
             catch (Exception e)
@@ -260,7 +267,14 @@ namespace mizmii.CustomMapLoader.Features
                     return;
                 }
                 var zones = server._currentMapConfiguration.ShellingZones;
-                int index = zones == null ? -1 : Array.FindIndex(zones, z => z.ID == link.ZoneId);
+                int index = -1;
+                for (int i = 0; zones != null && i < zones.Length; i++)
+                {
+                    if (zones[i].ID != link.ZoneId)
+                        continue;
+                    index = i;
+                    break;
+                }
                 if (index < 0)
                 {
                     Plugin.LogSource.LogWarning($"Map features: mortar strike '{link.TriggerId}': the map has no mortar zone {link.ZoneId}");
@@ -277,11 +291,11 @@ namespace mizmii.CustomMapLoader.Features
             }
         }
 
-        private static async void Run(Task task, string what)
+        private static async void Run(Il2CppSystem.Threading.Tasks.Task task, string what)
         {
             try
             {
-                await task;
+                await RaidFrame.Complete(task);
             }
             catch (Exception e)
             {

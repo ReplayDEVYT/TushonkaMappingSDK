@@ -1,9 +1,10 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Reflection;
+using Il2CppInterop.Runtime;
+using Il2CppSystem.Reflection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using NativeObject = Il2CppSystem.Object;
 
 namespace mizmii.CustomMapLoader.Loading
 {
@@ -62,7 +63,7 @@ namespace mizmii.CustomMapLoader.Loading
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
                 materials.UnionWith(renderer.sharedMaterials);
             // by reference: game types' own GetHashCode can throw on incomplete data (CloudLayer does)
-            var visited = new HashSet<object>(ReferenceComparer.Instance);
+            var visited = new HashSet<IntPtr>();
             int shaders = 0, computes = 0;
             foreach (var behaviour in root.GetComponentsInChildren<MonoBehaviour>(true))
                 Walk(root.name, behaviour, 0, visited, materials, ref shaders, ref computes);
@@ -84,17 +85,14 @@ namespace mizmii.CustomMapLoader.Loading
                     if (time.LockCurrentTime)
                     {
                         time.LockCurrentTime = false;
-                        time.gameObject.AddComponent<FreezeTimeAfterStart>();
+                        Plugin.Attach<FreezeTimeAfterStart>(time.gameObject);
                     }
-
-                // the fog remap data stays as on Customs; WeatherFogDensityPatch makes the world fog
-                // follow the weather and MboitFogTimePatch covers the frames before the raid clock exists
 
                 // a cloud layer without its texture throws every frame (maps built before the SDK saved it);
                 // CloudsNotRunningPatch keeps the WeatherController from calling the disabled clouds
-                foreach (var clouds in root.GetComponentsInChildren<EFT.Rendering.Clouds.CloudController>(true))
+                foreach (var clouds in root.GetComponentsInChildren<CloudController>(true))
                 {
-                    var layer = HarmonyLib.Traverse.Create(clouds).Field("_settings").GetValue() as EFT.Rendering.Clouds.CloudLayer;
+                    var layer = clouds.Settings;
                     if (layer == null || layer.LayerA == null || layer.LayerA.CloudTexture == null)
                     {
                         clouds.enabled = false;
@@ -113,7 +111,8 @@ namespace mizmii.CustomMapLoader.Loading
 
                 // the camera counts as under rain (screen drops, wet screen, ripples) only when
                 // WeatherObstacle exists; a map without rain cover gets an empty one: rain everywhere
-                if (UnityEngine.Object.FindObjectOfType<WeatherObstacle>() == null)
+                if (UnityEngine.Object.FindAnyObjectByType<WeatherObstacle>() == null &&
+                    root.GetComponentInChildren<WeatherObstacle>(true) == null)
                 {
                     var cover = new GameObject("SDK_RainCover") { layer = LayerMask.NameToLayer("Triggers") };
                     cover.transform.SetParent(root.transform, false);
@@ -123,7 +122,8 @@ namespace mizmii.CustomMapLoader.Loading
 
                 // AmbientLight attaches to cameras only through an OnRenderObjectManager; maps built
                 // before the SDK added one to SDK_Weather have none
-                if (UnityEngine.Object.FindObjectOfType<OnRenderObjectManager>() == null)
+                if (UnityEngine.Object.FindAnyObjectByType<OnRenderObjectManager>() == null &&
+                    root.GetComponentInChildren<OnRenderObjectManager>(true) == null)
                 {
                     var manager = new GameObject("OnRenderObjectManager");
                     manager.transform.SetParent(root.transform, false);
@@ -137,6 +137,20 @@ namespace mizmii.CustomMapLoader.Loading
             }
 
             root.SetActive(true);
+            // Pre-5.0 maps have RainFallDrops but no WeatherControllerMono/Rs.
+            // In that case nothing calls Init, and OnDisable tries to write to
+            // a null per-instance material even if the raid never started.
+            if (root.GetComponentInChildren<EFT.Weather.WeatherControllerMono>(true) == null &&
+                root.GetComponentInChildren<EFT.Weather.WeatherControllerRs>(true) == null)
+            {
+                foreach (var drops in root.GetComponentsInChildren<RainFallDrops>(true))
+                    if (drops.isActiveAndEnabled && drops._close != null &&
+                        drops._closeCopy == null && drops._rainRenderer == null)
+                    {
+                        drops.Init();
+                        Plugin.Verbose($"{RootName}: initialized legacy rain material on {drops.name}.");
+                    }
+            }
             Plugin.Verbose($"Full weather system active on {scene.name}");
         }
 
@@ -155,7 +169,8 @@ namespace mizmii.CustomMapLoader.Loading
             {
                 if (source == null)
                     continue;
-                var existing = camera.GetComponent(source.GetType()) as MonoBehaviour;
+                var effectType = source.GetIl2CppType();
+                var existing = camera.GetComponent(effectType)?.TryCast<MonoBehaviour>();
                 if (existing != null)
                 {
                     // the fallback camera's own effect (PrismEffects: exposure, tonemapping, bloom):
@@ -163,31 +178,37 @@ namespace mizmii.CustomMapLoader.Loading
                     try
                     {
                         var references = SnapshotReferences(existing);
-                        JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(source), existing);
-                        foreach (var (field, value) in references)
-                            field.SetValue(existing, value);
+                        try
+                        {
+                            JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(source), existing);
+                        }
+                        finally
+                        {
+                            foreach (var (field, value) in references)
+                                field.SetValue(existing, value);
+                        }
                         copied++;
                     }
                     catch (Exception e)
                     {
-                        Plugin.LogSource.LogWarning($"Could not apply {source.GetType().Name} settings to the camera: {e.Message}");
+                        Plugin.LogSource.LogWarning($"Could not apply {effectType.Name} settings to the camera: {e.Message}");
                     }
                     continue;
                 }
                 try
                 {
-                    var copy = (MonoBehaviour)camera.AddComponent(source.GetType());
+                    var copy = camera.AddComponent(effectType).Cast<MonoBehaviour>();
                     // object references survive as instance ids within the session
                     JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(source), copy);
                     // the field, not the MBOIT property: the property runs Init now, before the camera is complete
-                    if (copy is TOD_Scattering scattering)
+                    if (copy.TryCast<TOD_Scattering>() is { } scattering)
                         scattering._mboit = false;
                     copy.enabled = true;
                     copied++;
                 }
                 catch (Exception e)
                 {
-                    Plugin.LogSource.LogWarning($"Could not copy {source.GetType().Name} onto the camera: {e.Message}");
+                    Plugin.LogSource.LogWarning($"Could not copy {effectType.Name} onto the camera: {e.Message}");
                 }
             }
             if (copied > 0)
@@ -211,12 +232,14 @@ namespace mizmii.CustomMapLoader.Loading
             return go;
         }
 
-        private static List<(FieldInfo, object)> SnapshotReferences(MonoBehaviour component)
+        // Reflect the native component. GetType() here would expose the interop
+        // wrapper's implementation fields and miss the scene's shader references.
+        private static List<(FieldInfo, NativeObject)> SnapshotReferences(MonoBehaviour component)
         {
-            var list = new List<(FieldInfo, object)>();
-            for (var type = component.GetType(); type != null && type != typeof(MonoBehaviour); type = type.BaseType)
+            var list = new List<(FieldInfo, NativeObject)>();
+            for (var type = component.GetIl2CppType(); type != null && type != Il2CppType.Of<MonoBehaviour>(); type = type.BaseType)
                 foreach (var field in type.GetFields(Fields | BindingFlags.DeclaredOnly))
-                    if (!field.IsStatic && typeof(UnityEngine.Object).IsAssignableFrom(field.FieldType))
+                    if (!field.IsStatic && Il2CppType.Of<UnityEngine.Object>().IsAssignableFrom(field.FieldType))
                         list.Add((field, field.GetValue(component)));
             return list;
         }
@@ -240,18 +263,22 @@ namespace mizmii.CustomMapLoader.Loading
         }
 
         // fields of components and of the serializable objects and ScriptableObjects they hold
-        private static void Walk(string label, object target, int depth, HashSet<object> visited, HashSet<Material> materials, ref int shaders, ref int computes)
+        private static void Walk(string label, NativeObject target, int depth, HashSet<IntPtr> visited, HashSet<Material> materials, ref int shaders, ref int computes)
         {
-            if (target == null || depth > 4 || !visited.Add(target))
+            if (target == null || depth > 4 || !visited.Add(target.Pointer))
                 return;
-            for (var type = target.GetType(); type != null && type != typeof(MonoBehaviour) && type != typeof(ScriptableObject) && type != typeof(object); type = type.BaseType)
+            for (var type = target.GetIl2CppType();
+                type != null && type != Il2CppType.Of<MonoBehaviour>() && type != Il2CppType.Of<ScriptableObject>() && type != Il2CppType.Of<NativeObject>();
+                type = type.BaseType)
             {
                 foreach (var field in type.GetFields(Fields | BindingFlags.DeclaredOnly))
                 {
                     if (field.IsStatic || field.IsLiteral)
                         continue;
                     var fieldType = field.FieldType;
-                    object value;
+                    if (fieldType.IsValueType || fieldType == Il2CppType.Of<Il2CppSystem.String>())
+                        continue;
+                    NativeObject value;
                     try
                     {
                         value = field.GetValue(target);
@@ -263,11 +290,11 @@ namespace mizmii.CustomMapLoader.Loading
                     if (value == null)
                         continue;
 
-                    if (value is Material material)
+                    if (value.TryCast<Material>() is { } material)
                     {
                         materials.Add(material);
                     }
-                    else if (value is Shader shader)
+                    else if (value.TryCast<Shader>() is { } shader)
                     {
                         if (ShaderSwap.IsStandIn(shader))
                         {
@@ -283,7 +310,7 @@ namespace mizmii.CustomMapLoader.Loading
                             }
                         }
                     }
-                    else if (value is ComputeShader compute)
+                    else if (value.TryCast<ComputeShader>() is { } compute)
                     {
                         if (compute.name.StartsWith(ComputePrefix, StringComparison.Ordinal))
                         {
@@ -298,24 +325,29 @@ namespace mizmii.CustomMapLoader.Loading
                                 // the placeholder has none of the game's kernels; null is the state the
                                 // game's code checks for (e.g. WindController skips tree wind)
                                 field.SetValue(target, null);
-                                Plugin.LogSource.LogWarning($"{label}: game compute shader '{compute.name.Substring(ComputePrefix.Length)}' isn't loaded; {type.Name}.{field.Name} left empty");
+                                    if (target.TryCast<EFT.Weather.WindController>() != null && compute.name == "Tarkov_CSSpeedTreeWind")
+                                        Plugin.LogSource.LogWarning($"{label}: CSSpeedTreeWind isn't loaded; using non-compute wind for trees.");
+                                    else
+                                        Plugin.LogSource.LogWarning($"{label}: game compute shader '{compute.name.Substring(ComputePrefix.Length)}' isn't loaded; {type.Name}.{field.Name} left empty");
                             }
                         }
                     }
-                    else if (value is ScriptableObject asset)
+                    else if (value.TryCast<ScriptableObject>() is { } asset)
                     {
                         Walk(label, asset, depth + 1, visited, materials, ref shaders, ref computes);
                     }
-                    else if (value is IList list && !(value is string))
+                    else if (value.TryCast<Il2CppSystem.Collections.IList>() is { } list)
                     {
                         for (int i = 0; i < list.Count; i++)
                         {
                             var item = list[i];
-                            if (item is Material m)
+                            if (item == null)
+                                continue;
+                            if (item.TryCast<Material>() is { } m)
                                 materials.Add(m);
-                            else if (item is ScriptableObject so)
+                            else if (item.TryCast<ScriptableObject>() is { } so)
                                 Walk(label, so, depth + 1, visited, materials, ref shaders, ref computes);
-                            else if (item != null && IsSerializableClass(item.GetType()))
+                            else if (IsSerializableClass(item.GetIl2CppType()))
                                 Walk(label, item, depth + 1, visited, materials, ref shaders, ref computes);
                         }
                     }
@@ -327,8 +359,8 @@ namespace mizmii.CustomMapLoader.Loading
             }
         }
 
-        private static bool IsSerializableClass(Type type) =>
-            type.IsClass && !typeof(UnityEngine.Object).IsAssignableFrom(type) && type.IsSerializable && type != typeof(string);
+        private static bool IsSerializableClass(Il2CppSystem.Type type) =>
+            type.IsClass && !Il2CppType.Of<UnityEngine.Object>().IsAssignableFrom(type) && type.IsSerializable && type != Il2CppType.Of<Il2CppSystem.String>();
 
         private static ComputeShader GameCompute(string name)
         {
@@ -339,16 +371,12 @@ namespace mizmii.CustomMapLoader.Loading
         }
     }
 
-    internal sealed class ReferenceComparer : IEqualityComparer<object>
-    {
-        public static readonly ReferenceComparer Instance = new ReferenceComparer();
-        public new bool Equals(object x, object y) => ReferenceEquals(x, y);
-        public int GetHashCode(object obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
-    }
 
     // lets the raid clock set TOD_Time once (it reaches it a few frames into the raid), then locks it
     internal class FreezeTimeAfterStart : MonoBehaviour
     {
+        public FreezeTimeAfterStart(IntPtr ptr) : base(ptr) { }
+
         private TOD_Time _time;
         private int _ticksWithClock;
 

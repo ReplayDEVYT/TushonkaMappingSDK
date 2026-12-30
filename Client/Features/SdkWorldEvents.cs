@@ -18,6 +18,7 @@ namespace mizmii.CustomMapLoader.Features
     {
         private sealed class Runner : MonoBehaviour
         {
+            public Runner(IntPtr ptr) : base(ptr) { }
         }
 
         private static Runner _runner;
@@ -38,7 +39,7 @@ namespace mizmii.CustomMapLoader.Features
             if (events == null || events.Count == 0)
                 return;
             // under the GameWorld, so it goes with the raid
-            _runner = new GameObject("CustomMapLoader_WorldEvents").AddComponent<Runner>();
+            _runner = Plugin.Attach<Runner>(new GameObject("CustomMapLoader_WorldEvents"));
             _runner.transform.SetParent(world.transform, false);
             int seed = SharedSeed(world);
             for (int i = 0; i < events.Count; i++)
@@ -129,7 +130,7 @@ namespace mizmii.CustomMapLoader.Features
             {
                 case "FireTrigger":
                     if (!string.IsNullOrEmpty(step.TriggerId) && world.TriggersEmitter != null)
-                        world.TriggersEmitter.Emit(step.TriggerId, world.MainPlayer != null ? world.MainPlayer.ProfileId : "");
+                        world.TriggersEmitter.Emit(step.TriggerId, world.MainPlayer != null ? world.MainPlayer.RaidId : -1);
                     break;
                 case "Show":
                 case "Hide":

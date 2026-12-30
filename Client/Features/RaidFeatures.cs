@@ -11,7 +11,7 @@ using EFT.Interactive;
 using EFT.InventoryLogic;
 using HarmonyLib;
 using mizmii.CustomMapLoader.Loading;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Features
@@ -194,7 +194,7 @@ namespace mizmii.CustomMapLoader.Features
             {
                 try
                 {
-                    var player = Singleton<GameWorld>.Instance?.GetAlivePlayerByProfileID(e.OriginProfileId);
+                    var player = Singleton<GameWorld>.Instance?.GetAlivePlayerByRaidID(e.OriginPlayerRaidId);
                     if (player != null && player.IsYourPlayer)
                         action(player);
                 }
@@ -217,7 +217,7 @@ namespace mizmii.CustomMapLoader.Features
             {
                 try
                 {
-                    var player = Singleton<GameWorld>.Instance?.GetAlivePlayerByProfileID(e.OriginProfileId);
+                    var player = Singleton<GameWorld>.Instance?.GetAlivePlayerByRaidID(e.OriginPlayerRaidId);
                     if (player != null)
                         action(player);
                 }
@@ -252,7 +252,7 @@ namespace mizmii.CustomMapLoader.Features
 
         private static void ForceTransit(int transitId, Player player, bool ignoreRequirements, bool hidden)
         {
-            var controller = Singleton<GameWorld>.Instance?.TransitController as LocalTransitController;
+            var controller = Singleton<GameWorld>.Instance?.TransitController?.TryCast<LocalTransitController>();
             if (controller == null)
             {
                 Plugin.LogSource.LogWarning($"Map features: the raid has no transits, so transit {transitId} can't be forced");
@@ -295,7 +295,7 @@ namespace mizmii.CustomMapLoader.Features
             }
             keyId ??= "";
             controller.profileKeys[player.ProfileId] = keyId;
-            var keys = new Dictionary<string, ProfileKey>
+            var keys = new Il2CppSystem.Collections.Generic.Dictionary<string, ProfileKey>
             {
                 [player.ProfileId] = new ProfileKey { _id = player.ProfileId, keyId = keyId, isSolo = string.IsNullOrEmpty(player.GroupId) },
             };
@@ -324,12 +324,12 @@ namespace mizmii.CustomMapLoader.Features
                         if (item != null)
                             items.Add(item);
                     }
-                var pockets = equipment.GetSlot(EquipmentSlot.Pockets)?.ContainedItem as CompoundItem;
+                var pockets = equipment.GetSlot(EquipmentSlot.Pockets)?.ContainedItem?.TryCast<CompoundItem>();
                 if (strip.PocketContents && pockets?.Grids != null)
                     items.AddRange(pockets.Grids.SelectMany(g => g.Items).ToList());
                 if (strip.SpecialSlots && pockets?.Slots != null)
                     items.AddRange(pockets.Slots.Where(s => s.ID.StartsWith("SpecialSlot", StringComparison.Ordinal) && s.ContainedItem != null).Select(s => s.ContainedItem));
-                var secure = equipment.GetSlot(EquipmentSlot.SecuredContainer)?.ContainedItem as CompoundItem;
+                var secure = equipment.GetSlot(EquipmentSlot.SecuredContainer)?.ContainedItem?.TryCast<CompoundItem>();
                 if (strip.SecuredContainerContents && secure?.Grids != null)
                     items.AddRange(secure.Grids.SelectMany(g => g.Items).ToList());
                 if (items.Count == 0)
@@ -354,7 +354,7 @@ namespace mizmii.CustomMapLoader.Features
                 {
                     var container = UnityEngine.Object.FindObjectsOfType<LootableContainer>().FirstOrDefault(c => c.Id == strip.ContainerId);
                     owner = container?.ItemOwner;
-                    target = owner?.RootItem as CompoundItem;
+                    target = owner?.RootItem?.TryCast<CompoundItem>();
                     if (target == null)
                     {
                         // never lose gear because the stash is missing
@@ -363,7 +363,7 @@ namespace mizmii.CustomMapLoader.Features
                     }
                     // a move into a container the player hasn't searched fails (CanTransferTo: UnknownAddressError), and
                     // nobody has searched the stash yet; it's theirs to take the gear back from anyway
-                    if (target is SearchableItem searchable)
+                    if (target.TryCast<SearchableItem>() is { } searchable)
                         player.SearchController?.SetItemAsSearched(searchable);
                 }
 
@@ -376,7 +376,7 @@ namespace mizmii.CustomMapLoader.Features
                     if (controller.IsInventoryBlocked())
                         await InventoryFree(controller);
                     OperationResult operation = target != null
-                        ? (OperationResult)ItemManipulator.QuickFindAppropriatePlace(item, controller, new[] { target }, ItemManipulator.EMoveItemOrder.ForcePush, simulate: true)
+                        ? (OperationResult)ItemManipulator.QuickFindAppropriatePlace(item, controller, new Il2CppSystem.Collections.Generic.List<CompoundItem> { target }, ItemManipulator.EMoveItemOrder.ForcePush, simulate: true)
                         : ItemManipulator.Remove(item, controller, simulate: true);
                     string reason = null;
                     if (operation.Failed)
@@ -394,7 +394,7 @@ namespace mizmii.CustomMapLoader.Features
                     }
                     else
                     {
-                        var result = await controller.TryRunNetworkTransaction(operation);
+                        var result = await RaidFrame.Result(controller.TryRunNetworkTransaction(operation));
                         if (result.Succeed)
                             continue;
                         // "Can not execute": the move simulates fine but its CanExecute (Item.CheckAction: both owners'
@@ -445,7 +445,7 @@ namespace mizmii.CustomMapLoader.Features
                     freeSince = Time.realtimeSinceStartup;
                 else if (Time.realtimeSinceStartup - freeSince >= 0.5f)
                     return true;
-                await System.Threading.Tasks.Task.Yield();
+                await RaidFrame.Next;
             }
             return !controller.IsInventoryBlocked();
         }
@@ -454,14 +454,19 @@ namespace mizmii.CustomMapLoader.Features
         // Puts it back where it was if the add fails, so gear is never lost. Null on success, otherwise why not.
         private static async System.Threading.Tasks.Task<string> PlaceDirectly(Item item, InventoryController controller, CompoundItem target, ItemController owner)
         {
-            var address = target.Grids?.FindLocationForItem(item);
+            if (target.Grids == null)
+                return NoRoom;
+            var grids = new Il2CppSystem.Collections.Generic.List<EFT.InventoryLogic.Grid>(target.Grids.Length);
+            foreach (var grid in target.Grids)
+                grids.Add(grid);
+            var address = grids.FindLocationForItem(item);
             if (address == null)
                 return NoRoom;
             var from = item.Parent;
             var remove = ItemManipulator.Remove(item, controller, simulate: true);
             if (remove.Failed)
                 return "remove: " + remove.Error;
-            var removed = await controller.TryRunNetworkTransaction(remove);
+            var removed = await RaidFrame.Result(controller.TryRunNetworkTransaction(remove));
             if (removed.Failed)
                 return "remove: " + removed.Error;
             var add = ItemManipulator.AddWithoutRestrictions(item, address, owner);
@@ -491,8 +496,8 @@ namespace mizmii.CustomMapLoader.Features
             player.SetEmptyHands(result => { });
             float until = Time.realtimeSinceStartup + 5f;
             while (player != null && !HandsEmpty(player) && Time.realtimeSinceStartup < until)
-                await System.Threading.Tasks.Task.Yield();
-            await System.Threading.Tasks.Task.Yield();
+                await RaidFrame.Next;
+            await RaidFrame.Next;
             return player != null && HandsEmpty(player);
         }
     }
@@ -515,7 +520,9 @@ namespace mizmii.CustomMapLoader.Features
 
         internal static bool Enter(LocalTransitController controller, TransitPoint point, Player player)
         {
-            var forced = point != null ? RaidFeatures.ForcedOnEnter(point.parameters.id) : null;
+            if (RaidFeatures.Features == null || !MapRegistry.IsCustomMapActive() || point == null || point.parameters == null)
+                return true;
+            var forced = RaidFeatures.ForcedOnEnter(point.parameters.id);
             if (forced == null || player == null || !player.IsYourPlayer)
                 return true;
             RaidFeatures.Force(controller, point, player, forced.IgnoreRequirements);
@@ -526,9 +533,10 @@ namespace mizmii.CustomMapLoader.Features
     // Fika's host controller (a LocalTransitController) swaps PlayerEnter for its own OnHostPlayerEnter; enabled when Fika is installed
     internal class FikaForceTransitEnterPatch : ModulePatch
     {
-        private static MethodBase Target => AccessTools.Method(AccessTools.TypeByName("Fika.Core.Main.HostClasses.FikaHostTransitController"), "OnHostPlayerEnter");
+        private static readonly System.Type HostType = OptionalType.Find("Fika.Core.Main.HostClasses.FikaHostTransitController");
+        private static MethodBase Target => HostType != null ? AccessTools.Method(HostType, "OnHostPlayerEnter") : null;
 
-        public static bool Available() => AccessTools.TypeByName("Fika.Core.Main.HostClasses.FikaHostTransitController") != null && Target != null;
+        public static bool Available() => Target != null;
 
         protected override MethodBase GetTargetMethod() => Target;
 

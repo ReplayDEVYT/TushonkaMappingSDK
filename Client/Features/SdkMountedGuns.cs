@@ -7,8 +7,9 @@ using Diz.Resources;
 using EFT;
 using EFT.Interactive;
 using HarmonyLib;
+using Il2CppInterop.Runtime;
 using mizmii.CustomMapLoader.Loading;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
@@ -25,7 +26,6 @@ namespace mizmii.CustomMapLoader.Features
     internal static class SdkMountedGuns
     {
         private const string UtesBundle = "assets/content/weapons/utes/weapon_ckib_nsv_utes_127x108_container.bundle";
-        private static readonly FieldInfo TypeToContainer = AccessTools.Field(typeof(LocationScene), "_typeToContainer");
         private static GameWorld _placedFor;
 
         public static void Place(GameWorld world)
@@ -43,8 +43,8 @@ namespace mizmii.CustomMapLoader.Features
                 return;
             }
             // the bundle has two GameObjects of this name; the world one carries the StationaryWeapon
-            var prefab = easy.System.GetNode(UtesBundle).Data.Assets.OfType<GameObject>()
-                .FirstOrDefault(g => g.GetComponentInChildren<StationaryWeapon>(true) != null);
+            var prefab = easy.System.GetNode(UtesBundle).Data.Assets.Select(asset => asset?.TryCast<GameObject>())
+                .FirstOrDefault(g => g != null && g.GetComponentInChildren<StationaryWeapon>(true) != null);
             var scene = LocationScene.LoadedScenes.FirstOrDefault(s => s != null && MapRegistry.IsCustomScene(s.gameObject.scene));
             if (prefab == null || scene == null)
             {
@@ -75,8 +75,8 @@ namespace mizmii.CustomMapLoader.Features
             var all = (scene.StationaryWeapons ?? new StationaryWeapon[0]).Concat(placed).ToArray();
             scene.StationaryWeapons = all;
             // Awake registered the scene's own array; SpawnLoot reads the registered one
-            if (TypeToContainer?.GetValue(scene) is Dictionary<Type, Array> registered)
-                registered[typeof(StationaryWeapon)] = all;
+            if (scene._typeToContainer != null)
+                scene._typeToContainer[Il2CppType.Of<StationaryWeapon>()] = scene.StationaryWeapons.Cast<Il2CppSystem.Array>();
             Plugin.Verbose($"Mounted guns: {placed.Count} Utes placed");
         }
     }

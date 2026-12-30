@@ -15,6 +15,8 @@ namespace mizmii.CustomMapLoader.Diagnostics
     // Read-only; enabled by the "Debug/Audio probe" setting.
     internal class AudioProbe : MonoBehaviour
     {
+        public AudioProbe(System.IntPtr pointer) : base(pointer) { }
+
         private const float Range = 80f;
         private const int MaxPerReport = 12;
         private static AudioProbe _running;
@@ -29,7 +31,7 @@ namespace mizmii.CustomMapLoader.Diagnostics
                     return;
                 var go = new GameObject("MappingSDK_AudioProbe");
                 DontDestroyOnLoad(go);
-                _running = go.AddComponent<AudioProbe>();
+                _running = Plugin.Attach<AudioProbe>(go);
             };
         }
 
@@ -90,8 +92,9 @@ namespace mizmii.CustomMapLoader.Diagnostics
                 return;
             var mixer = MonoBehaviourSingleton<BetterAudio>.Instance.Master;
             string Db(string parameter) => mixer.GetFloat(parameter, out var value) ? value.ToString("0") : "?";
-            var room = Audio.SpatialSystem.SpatialAudioSystem.Initialized && MonoBehaviourSingleton<Audio.SpatialSystem.SpatialAudioSystem>.Instantiated
-                ? MonoBehaviourSingleton<Audio.SpatialSystem.SpatialAudioSystem>.Instance.ListenerCurrentRoom : null;
+            var spatial = MonoBehaviourSingleton<Audio.SpatialSystem.SpatialAudioSystem>.Instantiated
+                ? MonoBehaviourSingleton<Audio.SpatialSystem.SpatialAudioSystem>.Instance : null;
+            var room = spatial != null && spatial.Initialized ? spatial.ListenerCurrentRoom : null;
             var line = room != null && room.IsValid
                 ? $"room '{room.Name}' ({room.Type}, outdoor ambience {room.RoomAmbientData?.OutdoorAmbientVolume:0.##}, room tone {(room.RoomAmbientData?.RoomTone != null ? room.RoomAmbientData.RoomTone.name : "none")})"
                 : "no spatial audio room";

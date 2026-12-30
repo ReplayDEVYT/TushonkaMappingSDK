@@ -15,8 +15,19 @@ namespace mizmii.CustomMapLoader.Loading
 
         public static void Apply()
         {
-            if (Object.FindObjectOfType<WindController>() != null)
-                return;
+            var controller = Object.FindAnyObjectByType<WindController>();
+            if (controller != null)
+            {
+                if (!MapRegistry.IsCustomScene(controller.gameObject.scene) || controller._windShader != null)
+                    return;
+                // In 5.0.1 CSSpeedTreeWind belongs to a built-in scene. When
+                // it is absent the controller still updates wind and wires,
+                // but there is no compute buffer for SpeedTree to consume.
+                Shader.SetGlobalFloat("_WindCalculated", 0f);
+                var current = Shader.GetGlobalVector("_ST_WindVector");
+                if (current.x * current.x + current.z * current.z > 0.000001f)
+                    return;
+            }
             // ApplyWindToPlants
             var direction = DefaultWind.normalized;
             float magnitude = Mathf.Clamp(DefaultWind.magnitude, 0.0001f, 0.99999f);
@@ -27,8 +38,9 @@ namespace mizmii.CustomMapLoader.Loading
             // no WindCalculator: the shaders blend each tree's property block themselves
             Shader.SetGlobalFloat("_WindCalculated", 0f);
             // WiresController.Update with its default settings
-            new WiresController().Update(DefaultWind);
-            Plugin.Verbose("Wind: no WindController in the map; the game's default wind is set for trees and wires");
+            if (controller == null)
+                new WiresController().Update(DefaultWind);
+            Plugin.Verbose("Wind: initialised the default non-compute wind for this map");
         }
     }
 }

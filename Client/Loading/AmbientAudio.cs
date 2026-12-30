@@ -1,5 +1,9 @@
 using System;
 using Comfort.Common;
+using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.Injection;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using BindingFlags = Il2CppSystem.Reflection.BindingFlags;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
@@ -14,7 +18,7 @@ namespace mizmii.CustomMapLoader.Loading
     //   [Nature] [Technical]          the game's environment sound mixers (birds, machinery)
     //   [Day] [Night] [Rain] [Clear]  fade with daylight (sun visibility) and rain intensity
     //   [RainLight] [RainMedium]      play only while the rain is that intense (the game's
-    //   [RainHeavy]                   RainController.IntensityType: Low, Med, High)
+    //   [RainHeavy]                   PrecipitationController.IntensityType: Low, Med, High)
     //
     // Untagged sources under SDK_Ambience go to the outdoor mixer when 2D, the nature mixer when 3D.
     // Routed through the game's mixers they follow its volume settings.
@@ -26,6 +30,9 @@ namespace mizmii.CustomMapLoader.Loading
     {
         private const string RootName = "SDK_Ambience";
         private const string MixerTag = " @";
+
+        internal static T FindAttached<T>(Component owner) where T : MonoBehaviour =>
+            ClassInjector.IsTypeRegisteredInIl2Cpp<T>() ? owner.GetComponent<T>() : null;
 
         public static void Setup(Scene scene)
         {
@@ -44,9 +51,9 @@ namespace mizmii.CustomMapLoader.Loading
                 {
                     if (!underRoot && !HasTag(source.name))
                         continue;
-                    if (source.GetComponent<AmbientSoundFader>() == null)
+                    if (FindAttached<AmbientSoundFader>(source) == null)
                     {
-                        source.gameObject.AddComponent<AmbientSoundFader>();
+                        Plugin.Attach<AmbientSoundFader>(source.gameObject);
                         count++;
                     }
                 }
@@ -56,16 +63,16 @@ namespace mizmii.CustomMapLoader.Loading
             int players = 0;
             foreach (var root in scene.GetRootGameObjects())
                 foreach (var player in root.GetComponentsInChildren<Audio.AmbientSubsystem.BaseAmbientSoundPlayer>(true))
-                    if (player.GetComponentInParent<Audio.AmbientSubsystem.AmbientSoundPlayerGroup>(true) == null && player.GetComponent<AmbientPlayerStarter>() == null)
+                    if (player.GetComponentInParent<Audio.AmbientSubsystem.AmbientSoundPlayerGroup>(true) == null && FindAttached<AmbientPlayerStarter>(player) == null)
                     {
-                        player.gameObject.AddComponent<AmbientPlayerStarter>();
+                        Plugin.Attach<AmbientPlayerStarter>(player.gameObject);
                         players++;
                     }
             if (count + players > 0 || system)
             {
                 Plugin.Verbose($"{scene.name}: {count} ambient sound(s), {players} ambient sound player(s)");
-                if (UnityEngine.Object.FindObjectOfType<AmbientMixerDriver>() == null)
-                    new GameObject("SDK_AmbientMixerDriver").AddComponent<AmbientMixerDriver>();
+                if (!ClassInjector.IsTypeRegisteredInIl2Cpp<AmbientMixerDriver>() || UnityEngine.Object.FindFirstObjectByType<AmbientMixerDriver>() == null)
+                    Plugin.Attach<AmbientMixerDriver>(new GameObject("SDK_AmbientMixerDriver"));
             }
         }
 
@@ -100,9 +107,9 @@ namespace mizmii.CustomMapLoader.Loading
                     if (source != null && source.outputAudioMixerGroup == null)
                         source.outputAudioMixerGroup = group;
                     foreach (var behaviour in t.GetComponents<MonoBehaviour>())
-                        for (var type = behaviour != null ? behaviour.GetType() : null; type != null && type != typeof(MonoBehaviour); type = type.BaseType)
-                            foreach (var field in type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
-                                if (field.FieldType == typeof(AudioMixerGroup) && field.GetValue(behaviour) == null)
+                    for (var type = behaviour != null ? behaviour.GetIl2CppType() : null; type != null && type != Il2CppType.Of<MonoBehaviour>(); type = type.BaseType)
+                        foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                            if (field.FieldType == Il2CppType.Of<AudioMixerGroup>() && field.GetValue(behaviour) == null)
                                     field.SetValue(behaviour, group);
                     assigned++;
                 }
@@ -130,6 +137,8 @@ namespace mizmii.CustomMapLoader.Loading
     // and tells it the season; a season player stays silent until it knows the season.
     internal class AmbientPlayerStarter : MonoBehaviour
     {
+        public AmbientPlayerStarter(IntPtr pointer) : base(pointer) { }
+
         private bool _routed;
 
         private void Update()
@@ -163,6 +172,8 @@ namespace mizmii.CustomMapLoader.Loading
     // which its wind, rain and reverb follow, with a stand-in room for indoors and outdoors.
     internal class AmbientMixerDriver : MonoBehaviour
     {
+        public AmbientMixerDriver(IntPtr pointer) : base(pointer) { }
+
         private const float FadeSpeed = 1.5f; // per second, linear volume
         private float _outdoor = -1f;
         private bool _templateApplied;
@@ -176,11 +187,12 @@ namespace mizmii.CustomMapLoader.Loading
                 return;
             // the map's own spatial audio rooms: the game sends the real room events, and its blend system
             // (when the map has one) drives the ambient mixers
-            bool native = Audio.SpatialSystem.SpatialAudioSystem.Initialized;
+            bool native = MonoBehaviourSingleton<Audio.SpatialSystem.SpatialAudioSystem>.Instantiated
+                && MonoBehaviourSingleton<Audio.SpatialSystem.SpatialAudioSystem>.Instance.Initialized;
             if (native && Time.frameCount >= _nextNativeCheck)
             {
                 _nextNativeCheck = Time.frameCount + 60;
-                if (FindObjectOfType<Audio.AmbientSubsystem.EnvironmentSoundBlendSystem>() != null)
+                if (FindFirstObjectByType<Audio.AmbientSubsystem.EnvironmentSoundBlendSystem>() != null)
                 {
                     Plugin.Verbose("Ambient audio: the map's spatial audio and blend system drive the ambience");
                     Destroy(gameObject);
@@ -225,9 +237,9 @@ namespace mizmii.CustomMapLoader.Loading
             {
                 try
                 {
-                    var room = outdoor ? SdkAudioRoom.Outdoor : SdkAudioRoom.Indoor;
+                    var room = outdoor ? _outside ??= CreateRoom(true) : _inside ??= CreateRoom(false);
                     EFT.GlobalEvents.GlobalEventsController.CreateEvent<EFT.GlobalEvents.AudioEvents.MyPlayerRoomChangedEvent>()
-                        .Invoke(room, room.ID, room.Type, SdkAudioRoom.Outdoor.ID, Audio.SpatialSystem.Data.EPlayerRoomInteractionState.Enter);
+                        .Invoke(room, room.ID, room.Type, OutdoorId, Audio.SpatialSystem.Data.EPlayerRoomInteractionState.Enter);
                 }
                 catch (Exception e)
                 {
@@ -249,47 +261,41 @@ namespace mizmii.CustomMapLoader.Loading
         }
 
         private static float ToDb(float volume) => Mathf.Log10(Mathf.Clamp(volume, 0.0001f, 1f)) * 20f;
-    }
 
-    // The room the game's ambient system is told the player is in: SDK maps have no spatial audio
-    // rooms, only indoor triggers, so there is one outdoor and one indoor room. The masks are the keys
-    // the game's mixer data uses (Outdoor, IndoorGeneric).
-    internal sealed class SdkAudioRoom : Audio.SpatialSystem.ISpatialAudioRoom
-    {
-        public static readonly SdkAudioRoom Outdoor = new SdkAudioRoom(-100, Audio.SpatialSystem.EAudioRoomTypeMask.Outdoor, "SDK outdoor");
-        public static readonly SdkAudioRoom Indoor = new SdkAudioRoom(-101, Audio.SpatialSystem.EAudioRoomTypeMask.IndoorGeneric, "SDK indoor");
+        // IL2CPP events require native room instances. For maps without a bake keep two inactive
+        // rooms with the driver for the lifetime of the scene, without registering trigger areas.
+        private const short OutdoorId = -100;
+        private SpatialAudioRoom _outside, _inside;
 
-        private static readonly System.Collections.Generic.List<ISpatialPortal> NoPortals = new System.Collections.Generic.List<ISpatialPortal>();
-
-        private SdkAudioRoom(short id, Audio.SpatialSystem.EAudioRoomTypeMask type, string name)
+        private SpatialAudioRoom CreateRoom(bool outdoor)
         {
-            ID = id;
-            Type = type;
-            Name = name;
+            var owner = new GameObject(outdoor ? "SDK outdoor" : "SDK indoor");
+            owner.SetActive(false);
+            owner.transform.SetParent(transform, false);
+            var room = owner.AddComponent<SpatialAudioRoom>();
+            room.Name = owner.name;
+            room._iD = outdoor ? OutdoorId : (short)-101;
+            room.Outdoor = outdoor;
+            room._type = outdoor ? Audio.SpatialSystem.EAudioRoomTypeMask.Outdoor : Audio.SpatialSystem.EAudioRoomTypeMask.IndoorGeneric;
+            room.AmbientData = new Audio.AmbientSubsystem.RoomAmbientData();
+            room.Colliders = new Il2CppReferenceArray<BoxCollider>(0);
+            room._colliderCache = new Il2CppStructArray<Audio.SpatialSystem.AudioRoomAreaColliderCache>(0);
+            room.allPortals = new Il2CppSystem.Collections.Generic.List<ISpatialPortal>();
+            room.Areas = new Il2CppSystem.Collections.Generic.List<Audio.SpatialSystem.AudioTriggerArea>();
+            room.roomConnections = new Il2CppSystem.Collections.Generic.List<SpatialAudioRoom.RoomConnection>();
+            room.IsInitialized = true;
+            return room;
         }
-
-        public short ID { get; }
-        public Audio.SpatialSystem.EAudioRoomTypeMask Type { get; }
-        public string Name { get; }
-        public BoxCollider[] Colliders { get; } = new BoxCollider[0];
-        public bool IsOutdoor => this == Outdoor;
-        public bool IsIsolated => false;
-        public float RoomSize => 0f;
-        public Audio.AmbientSubsystem.RoomAmbientData RoomAmbientData { get; } = new Audio.AmbientSubsystem.RoomAmbientData();
-        public Bounds Bounds => default;
-        public bool IsValid => true;
-        public bool CheckIsolationRelation(Audio.SpatialSystem.ISpatialAudioRoom roomToCheck) => false;
-        public void PlayRoomToneSound() { }
-        public void StopRoomToneSound() { }
-        public System.Collections.Generic.List<ISpatialPortal> GetPortals() => NoPortals;
     }
 
     internal class AmbientSoundFader : MonoBehaviour
     {
+        public AmbientSoundFader(IntPtr pointer) : base(pointer) { }
+
         private AudioSource _source;
         private float _volume;
         private bool _day, _night, _rain, _clear, _routed;
-        private RainController.ERainIntensity? _rainBand; // [RainLight] [RainMedium] [RainHeavy]
+        private ERainIntensity? _rainBand; // [RainLight] [RainMedium] [RainHeavy]
 
         private void Awake()
         {
@@ -300,10 +306,10 @@ namespace mizmii.CustomMapLoader.Loading
             _night = n.Contains("[night]");
             _rain = n.Contains("[rain]");
             _clear = n.Contains("[clear]");
-            _rainBand = n.Contains("[rainlight]") ? RainController.ERainIntensity.Low
-                : n.Contains("[rainmedium]") ? RainController.ERainIntensity.Med
-                : n.Contains("[rainheavy]") ? RainController.ERainIntensity.High
-                : (RainController.ERainIntensity?)null;
+            _rainBand = n.Contains("[rainlight]") ? ERainIntensity.Low
+                : n.Contains("[rainmedium]") ? ERainIntensity.Med
+                : n.Contains("[rainheavy]") ? ERainIntensity.High
+                : (ERainIntensity?)null;
             _source.volume = 0f; // faded in once the time of day and weather are known
         }
 
@@ -325,7 +331,7 @@ namespace mizmii.CustomMapLoader.Loading
             }
             // one loop per rain intensity: crossfades as the rain changes
             if (_rainBand.HasValue)
-                factor *= RainController.IntensityType == _rainBand.Value ? 1f : 0f;
+                factor *= EFT.CameraControl.PrecipitationController.IntensityType == _rainBand.Value ? 1f : 0f;
             _source.volume = Mathf.MoveTowards(_source.volume, _volume * factor, Time.deltaTime * 0.5f);
         }
 
