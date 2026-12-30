@@ -26,15 +26,53 @@ import UnityPy
 from UnityPy.helpers.MeshHelper import MeshHandler
 from UnityPy.helpers.TypeTreeGenerator import TypeTreeGenerator
 
-UNITY_VERSION = "2022.3.43f1"
+UNITY_VERSION = "6000.5.7f1"
+
+
+class SdkTypeTrees(TypeTreeGenerator):
+    # The editor retains these references so opening a 2022 authoring scene
+    # does not destroy them. They aren't part of the 48982 player layout.
+    def get_nodes_up(self, assembly, fullname):
+        root = super().get_nodes_up(assembly, fullname)
+        if fullname == "RainController":
+            # 48982: only the serialized MonoBehaviour header remains.
+            excluded = {"PuddleWaterLevel", "_depthPhotograper", "_rainSplashController",
+                        "_rainFallDrops", "_wetRenderer", "_rippleController", "_snowFlakes",
+                        "_snowWetRenderer", "_snowRippleController"}
+        elif fullname == "RainSplashController":
+            excluded = {"_depthPhoto"}
+        elif fullname == "LevelSettings":
+            excluded = {"CameraPrefab", "PostProcessProfilePrefab"}
+        else:
+            return root
+        root.m_Children = [node for node in root.m_Children if node.m_Name not in excluded]
+        return root
 
 
 class Extractor:
     def __init__(self, data_dir, level, out_dir):
         self.data_dir = data_dir
         self.out_dir = out_dir
-        gen = TypeTreeGenerator(UNITY_VERSION)
-        gen.load_local_dll_folder(os.path.join(data_dir, "Managed"))
+        gen = SdkTypeTrees(UNITY_VERSION)
+        # SPT 5 ships an IL2CPP player. Its interop assemblies expose accessors,
+        # not Unity's serialized fields. Use the matching SDK serialization stubs.
+        project = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Unity", "TushonkaMappingSDK")
+        assemblies = os.environ.get("TARKOV_SDK_ASSEMBLIES", os.path.join(project, "Library", "ScriptAssemblies"))
+        if not os.path.isfile(os.path.join(assemblies, "Assembly-CSharp.dll")):
+            raise FileNotFoundError("Open the Unity SDK project and let it compile before extracting weather.")
+        editor_data = os.environ.get("TARKOV_UNITY_DATA")
+        if not editor_data:
+            editor_data = os.path.join(os.environ.get("ProgramFiles", ""), "Unity", "Hub", "Editor", UNITY_VERSION, "Editor", "Data")
+        for assembly in (os.path.join("NetStandard", "ref", "2.1.0", "netstandard.dll"),
+                         os.path.join("MonoBleedingEdge", "lib", "mono", "4.5", "mscorlib.dll")):
+            with open(os.path.join(editor_data, assembly), "rb") as f:
+                gen.load_dll(f.read())
+        gen.load_local_dll_folder(os.path.join(editor_data, "Managed", "UnityEngine"))
+        for name in ("Assembly-CSharp", "RenderStack", "PlayerEnums", "NetworkPackets",
+                     "PerfectCulling.Shared", "Unity.Postprocessing.Runtime"):
+            with open(os.path.join(assemblies, name + ".dll"), "rb") as f:
+                gen.load_dll(f.read())
+        self.level = level
         self.generator = gen
         env = UnityPy.load(os.path.join(data_dir, f"level{level}"))
         env.typetree_generator = gen
@@ -274,7 +312,7 @@ class Extractor:
             except Exception:
                 continue
         if not prefab or not prefab.get("m_PathID"):
-            print("no LevelSettings.CameraPrefab; camera effects not extracted")
+            print("No legacy camera effects in this donor (SPT 5 uses LevelSettings.Common).")
             return []
         file = self.file(prefab["m_FileID"])
         camera = file.objects[prefab["m_PathID"]].read()
@@ -347,6 +385,8 @@ class Extractor:
                     if go not in wanted:
                         continue
                     kind = self.script_name(sf, sfid, spid)
+                    if kind == "UnityStandardAssets.ImageEffects.Tonemapping":
+                        continue  # also excluded by TarkovWeatherBuilder
                     tree = o.read_typetree()
                 else:
                     tree = o.read_typetree()
@@ -354,13 +394,15 @@ class Extractor:
                     if go not in wanted:
                         continue
             except Exception as e:
+                if kind in {"EFT.Weather.WeatherControllerMono", "TOD_Sky", "TOD_Time", "TOD_Components", "AmbientLight"}:
+                    raise RuntimeError(f"Missing required weather data: {kind} {o.path_id}") from e
                 print(f"skipped {kind} {o.path_id}: {e}")
                 continue
             fields = {k: v for k, v in tree.items() if k not in ("m_GameObject", "m_Script", "m_Name", "m_EditorClassIdentifier", "m_EditorHideFlags")}
             components.append({"pid": o.path_id, "go": go, "type": kind, "fields": self.convert(fields, sf)})
 
         out = {
-            "source": f"level{sys.argv[3] if len(sys.argv) > 3 else 15}",
+            "source": f"level{self.level}",
             "root": root,
             "objects": objects,
             "components": components,
@@ -479,6 +521,7 @@ def extract_mixer_effects(data_dir, out_dir, scene_name="Custom_Sound"):
                 out[label]["params"] = [so.mixer_parameter() for _ in range(5)]
             else:
                 out[label]["params"] = [so.mixer_parameter() for _ in range(so.i32())]
+        os.makedirs(out_dir, exist_ok=True)
         with open(os.path.join(out_dir, "mixer_effects.json"), "w") as f:
             json.dump(out, f, indent=1)
         print(f"mixer effects from {scene_name} (level{level}) -> {out_dir}")

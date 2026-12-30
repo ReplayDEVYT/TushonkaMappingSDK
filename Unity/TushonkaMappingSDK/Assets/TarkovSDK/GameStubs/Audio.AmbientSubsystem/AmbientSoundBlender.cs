@@ -10,7 +10,9 @@ namespace Audio.AmbientSubsystem
     {
         [global::UnityEngine.Header("Default Transitions")]
         [global::UnityEngine.SerializeField]
-        public global::CommonAssets.Scripts.Audio.EAudioFadeType fadeType;
+        [global::UnityEngine.Serialization.FormerlySerializedAs("fadeType")]
+        public global::CommonAssets.Scripts.Audio.EAudioFadeType fadeInType = global::CommonAssets.Scripts.Audio.EAudioFadeType.Logarithmic;
+        public global::CommonAssets.Scripts.Audio.EAudioFadeType fadeOutType = global::CommonAssets.Scripts.Audio.EAudioFadeType.InverseExponential;
         [global::UnityEngine.SerializeField]
         public float _fadeInDuration = 3f;
         [global::UnityEngine.SerializeField]
@@ -29,10 +31,13 @@ namespace Audio.AmbientSubsystem
         public global::UnityEngine.AnimationCurve _occlusionCurve;
         [global::UnityEngine.SerializeField]
         public float _blendSpeed = 2f;
+        public float _noPortalBlendSpeed = 1f;
         [global::UnityEngine.SerializeField]
         public float _blendDurationMult = 0.3f;
-        [global::UnityEngine.SerializeField]
+#if UNITY_EDITOR
+        [global::TarkovSDK.LegacyAuthoringField, global::UnityEngine.HideInInspector]
         public float _depthCalculationMult = 1f;
+#endif
         [global::UnityEngine.Header("Filters Settings")]
         [global::UnityEngine.SerializeField]
         public float _maxHighPassFreq = 700f;

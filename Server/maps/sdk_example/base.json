@@ -381,8 +381,8 @@
     "BotsDamageSources",
     "LootPositions"
   ],
-  "IconX": 420,
-  "IconY": 420,
+  "IconX": 710,
+  "IconY": 265,
   "Id": "sdk_example",
   "Insurance": true,
   "IsSecret": false,

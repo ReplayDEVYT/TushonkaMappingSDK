@@ -17,9 +17,9 @@ public class ControlledLampGroup : global::ISyncAble
     [global::UnityEngine.SerializeField]
     public global::UnityEngine.MeshRenderer[] _meshRenderers;
     [global::UnityEngine.SerializeField]
-    public global::VolumetricLight[] _volumetricLights;
+    public global::RenderStackStructure.VolumetricsStructure.VolumetricLight[] _volumetricLights;
     [global::UnityEngine.SerializeField]
-    public global::BaseLight[] _baseLights;
+    public global::RenderStackStructure.Features.CustomLights.BaseLight[] _baseLights;
     [global::UnityEngine.Tooltip("Drag root light object here")]
     [global::UnityEngine.SerializeField]
     public global::UnityEngine.GameObject _fillLightFrom;
@@ -34,7 +34,7 @@ public class ControlledLampGroup : global::ISyncAble
     [global::UnityEngine.SerializeField]
     public global::EOcclusionTest _occlusionTest;
     [global::UnityEngine.SerializeField]
-    public global::MultiFlare.FlareLight[] _multiFlareLights;
+    public global::RenderStackStructure.FlaresStructure.FlareLight[] _multiFlareLights;
     [global::UnityEngine.SerializeField]
     public bool _initialLightState;
 }

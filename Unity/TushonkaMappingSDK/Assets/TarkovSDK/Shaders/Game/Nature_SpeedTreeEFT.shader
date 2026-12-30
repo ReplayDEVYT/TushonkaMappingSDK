@@ -32,7 +32,7 @@ Shader "Tarkov/Nature/SpeedTreeEFT"
         Cull [_Cull]
 
         CGPROGRAM
-        #pragma surface surf Lambert vertex:TarkovSpeedTreeVert nodirlightmap nodynlightmap dithercrossfade addshadow
+        #pragma surface surf Lambert vertex:TarkovSpeedTreeVert nodirlightmap nodynlightmap addshadow
         #pragma target 3.0
         #pragma multi_compile_vertex LOD_FADE_PERCENTAGE
         #pragma instancing_options assumeuniformscaling lodfade maxcount:50

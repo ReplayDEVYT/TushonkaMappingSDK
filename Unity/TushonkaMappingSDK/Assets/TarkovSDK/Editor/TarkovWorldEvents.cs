@@ -239,7 +239,7 @@ namespace TarkovSDK.Editor
         {
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             EditorGUILayout.LabelField("Scripted world events in the open scenes", EditorStyles.boldLabel);
-            var events = FindObjectsOfType<TarkovWorldEvent>(true);
+            var events = TarkovSceneObjects.All<TarkovWorldEvent>(FindObjectsInactive.Include);
             if (events.Length == 0)
                 EditorGUILayout.LabelField("None yet.", EditorStyles.miniLabel);
             foreach (var evt in events)

@@ -160,7 +160,7 @@ namespace TarkovSDK.Editor
 
                 // the map's doors and windows, in any of its scenes (the portals live with the one system)
                 var mapScenes = TarkovMapScenes.MapScenes(scene);
-                foreach (var door in Object.FindObjectsOfType<Door>(true).Where(d => mapScenes.Contains(d.gameObject.scene)))
+                foreach (var door in TarkovSceneObjects.All<Door>(FindObjectsInactive.Include).Where(d => mapScenes.Contains(d.gameObject.scene)))
                 {
                     if (!Plane(door.transform, door.GetComponentsInChildren<Renderer>(true), out var center, out var normal, out var size))
                         continue;
@@ -174,7 +174,7 @@ namespace TarkovSDK.Editor
                     portal.DoorID = door.Id ?? "";
                     result.Doors++;
                 }
-                foreach (var window in Object.FindObjectsOfType<WindowBreaker>(true).Where(w => mapScenes.Contains(w.gameObject.scene)))
+                foreach (var window in TarkovSceneObjects.All<WindowBreaker>(FindObjectsInactive.Include).Where(w => mapScenes.Contains(w.gameObject.scene)))
                 {
                     var renderer = window.GetComponent<Renderer>();
                     if (renderer == null || !Plane(window.transform, new[] { renderer }, out var center, out var normal, out var size))

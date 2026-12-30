@@ -1,3 +1,4 @@
+using BaseLight = RenderStackStructure.Features.CustomLights.BaseLight;
 using System.Collections.Generic;
 using System.Linq;
 using EFT.GameTriggers;
@@ -24,29 +25,29 @@ namespace TarkovSDK.Editor
             };
         }
 
-        public static IEnumerable<Switch> Switches => _switches ??= Object.FindObjectsOfType<Switch>(true);
+        public static IEnumerable<Switch> Switches => _switches ??= TarkovSceneObjects.All<Switch>(FindObjectsInactive.Include);
 
         public static List<Component> Handlers =>
-            _handlers ??= Object.FindObjectsOfType<HandlerAnimator>(true).Cast<Component>()
-                .Concat(Object.FindObjectsOfType<HandlerPlaySoundAdvanced>(true))
-                .Concat(Object.FindObjectsOfType<BaseTriggerHandler>(true))
-                .Concat(Object.FindObjectsOfType<HandlerFilterOnce>(true))
-                .Concat(Object.FindObjectsOfType<HandlerDamage>(true))
-                .Concat(Object.FindObjectsOfType<HandlerEffect>(true))
-                .Concat(Object.FindObjectsOfType<HandlerTriggerState>(true))
-                .Concat(Object.FindObjectsOfType<HandlerGOState>(true))
+            _handlers ??= TarkovSceneObjects.All<HandlerAnimator>(FindObjectsInactive.Include).Cast<Component>()
+                .Concat(TarkovSceneObjects.All<HandlerPlaySoundAdvanced>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<BaseTriggerHandler>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<HandlerFilterOnce>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<HandlerDamage>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<HandlerEffect>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<HandlerTriggerState>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<HandlerGOState>(FindObjectsInactive.Include))
                 // CustomMapLoader's own listeners (forced transits, gear strips, notifications...), run by the client plugin
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovForceTransit>(true))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovGearStrip>(true))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovNotification>(true))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovCaption>(true))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovHealthChange>(true))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovEffect>(true))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovSpawnBots>(true))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovSpawnLoot>(true))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovSpawnPrefab>(true))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovMortarZone>(true).Where(z => !string.IsNullOrEmpty(z.TriggerId)))
-                .Concat(Object.FindObjectsOfType<TarkovSDK.TarkovWorldEvent>(true).Where(e => !string.IsNullOrEmpty(e.TriggerId))).ToList();
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovForceTransit>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovGearStrip>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovNotification>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovCaption>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovHealthChange>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovEffect>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovSpawnBots>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovSpawnLoot>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovSpawnPrefab>(FindObjectsInactive.Include))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovMortarZone>(FindObjectsInactive.Include).Where(z => !string.IsNullOrEmpty(z.TriggerId)))
+                .Concat(TarkovSceneObjects.All<TarkovSDK.TarkovWorldEvent>(FindObjectsInactive.Include).Where(e => !string.IsNullOrEmpty(e.TriggerId))).ToList();
 
         public static IEnumerable<Component> Listeners(string triggerId)
         {
@@ -96,19 +97,19 @@ namespace TarkovSDK.Editor
                     senders[id] = list = new List<Component>();
                 list.Add(c);
             }
-            foreach (var zone in Object.FindObjectsOfType<TriggerZone>(true))
+            foreach (var zone in TarkovSceneObjects.All<TriggerZone>(FindObjectsInactive.Include))
                 Add(zone._triggerId, zone);
-            foreach (var wio in Object.FindObjectsOfType<WorldInteractiveObject>(true))
+            foreach (var wio in TarkovSceneObjects.All<WorldInteractiveObject>(FindObjectsInactive.Include))
                 if (wio.TriggersMap != null)
                     foreach (var pair in wio.TriggersMap)
                         Add(pair.TriggerId, wio);
-            foreach (var filter in Object.FindObjectsOfType<HandlerFilterOnce>(true))
+            foreach (var filter in TarkovSceneObjects.All<HandlerFilterOnce>(FindObjectsInactive.Include))
                 Add(filter._outputTriggerId, filter);
             // shot or caught in a blast
-            foreach (var shot in Object.FindObjectsOfType<TriggerBallistic>(true))
+            foreach (var shot in TarkovSceneObjects.All<TriggerBallistic>(FindObjectsInactive.Include))
                 Add(shot._triggerId, shot);
             // a scripted world event's Fire Trigger steps
-            foreach (var evt in Object.FindObjectsOfType<TarkovSDK.TarkovWorldEvent>(true))
+            foreach (var evt in TarkovSceneObjects.All<TarkovSDK.TarkovWorldEvent>(FindObjectsInactive.Include))
                 foreach (var step in evt.Steps.Where(s => s != null && s.Kind == TarkovSDK.TarkovWorldEvent.StepKind.FireTrigger))
                     Add(step.TriggerId, evt);
             return senders;
@@ -142,7 +143,7 @@ namespace TarkovSDK.Editor
             var problems = new List<(Component, string)>();
             var senders = Senders();
             var heard = new HashSet<string>();
-            var objectIds = Object.FindObjectsOfType<WorldInteractiveObject>(true).Where(w => !string.IsNullOrEmpty(w.Id))
+            var objectIds = TarkovSceneObjects.All<WorldInteractiveObject>(FindObjectsInactive.Include).Where(w => !string.IsNullOrEmpty(w.Id))
                 .GroupBy(w => w.Id).ToDictionary(g => g.Key, g => g.First());
             foreach (var listener in Handlers.Where(h => h != null))
                 foreach (var id in ListensTo(listener).Where(i => !string.IsNullOrEmpty(i)).Distinct())
@@ -362,7 +363,7 @@ namespace TarkovSDK.Editor
             foreach (var area in lamp.AreaAndTubeLights ?? new BaseLight[0])
                 if (area != null)
                     Link(from, area.transform.position, LampLink, "area light");
-            foreach (var flare in lamp.MultiFlareLights ?? new MultiFlare.FlareLight[0])
+            foreach (var flare in lamp.MultiFlareLights ?? new RenderStackStructure.FlaresStructure.FlareLight[0])
                 if (flare != null)
                     Link(from, flare.transform.position, LampLink, "flare");
             DrawOperatedBy(lamp);
@@ -557,7 +558,7 @@ namespace TarkovSDK.Editor
                 }
             }
             if (selected)
-                foreach (var subscriber in Object.FindObjectsOfType<InteractiveSubscriber>().Where(s => s.QueuePlayer == player && s.Subscribee != null))
+                foreach (var subscriber in TarkovSceneObjects.All<InteractiveSubscriber>().Where(s => s.QueuePlayer == player && s.Subscribee != null))
                     Link(player.transform.position, subscriber.Subscribee.transform.position, SoundColor, "announces on " + string.Join("/", (subscriber.Sounds ?? new InteractiveSubscriber.PlaySettings[0]).Select(s => s.State).Distinct()), dotted: true);
         }
 

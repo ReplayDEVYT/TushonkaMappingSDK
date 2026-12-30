@@ -1,7 +1,7 @@
 using System.Reflection;
 using EFT.Vehicle;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Loading
@@ -37,7 +37,7 @@ namespace mizmii.CustomMapLoader.Loading
     // SimulatedApplyShot, as it does a landmine's. Enabled when Fika is installed; acts on custom maps only.
     internal class FikaBtrRunOverPatch : ModulePatch
     {
-        private static readonly System.Type FikaPlayer = AccessTools.TypeByName("Fika.Core.Main.Players.FikaPlayer");
+        private static readonly System.Type FikaPlayer = OptionalType.Find("Fika.Core.Main.Players.FikaPlayer");
         private static readonly MethodInfo Simulated = FikaPlayer != null ? AccessTools.Method(FikaPlayer, "SimulatedApplyShot") : null;
 
         public static bool Available() => FikaPlayer != null && Simulated != null && AccessTools.Method(FikaPlayer, "ApplyShot") != null;

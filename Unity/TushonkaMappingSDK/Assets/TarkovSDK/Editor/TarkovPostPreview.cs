@@ -137,7 +137,7 @@ namespace TarkovSDK.Editor
                     return;
                 _material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             }
-            var level = Object.FindObjectOfType<LevelSettings>();
+            var level = TarkovSceneObjects.First<LevelSettings>();
             var preset = level != null && level.PrismPresetPrefab != null ? level.PrismPresetPrefab : Retail();
             bool tonemap = preset.useTonemap && preset.toneType == TonemapType.Filmic;
             _material.SetVector("_TarkovExposure", new Vector4(preset.exposureMiddleGrey, preset.exposureLowerLimit, preset.exposureUpperLimit, preset.useExposure ? 1f : 0f));

@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Reflection;
-using HarmonyLib;
+using EFT.Game.Spawning;
+using Il2CppInterop.Runtime;
+using Native = Il2CppSystem.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -16,35 +17,127 @@ namespace mizmii.CustomMapLoader.AI
     // LootScanner and the RestoreData fallback in RaidFixPatches), used with the author's permission.
     internal static class NavGraphBuilder
     {
-        private static readonly FieldInfo CacheField = AccessTools.Field(typeof(AICoversData), "_cache");
+        // Generate the graph in .NET lists, then hand the game its own native containers.
+        internal static Native.List<T> ToNative<T>(this IEnumerable<T> items)
+        {
+            var result = items is ICollection<T> known ? new Native.List<T>(known.Count) : new Native.List<T>();
+            foreach (var item in items)
+                result.Add(item);
+            return result;
+        }
 
         public static bool Build(AICoversData covers)
         {
             var sw = Stopwatch.StartNew();
-            if (NavMesh.CalculateTriangulation().indices.Length == 0)
+            // Unity 6 exposes the native triangulation overload in the game interop.
+            // Some 5.x raid paths create AICoversData without its baked children.
+            if (covers.AICorePointsHolder == null)
+                covers.AICorePointsHolder = UnityEngine.Object.FindObjectOfType<AICorePointHolder>() ??
+                                            covers.gameObject.AddComponent<AICorePointHolder>();
+            if (covers.Voxels == null)
+                covers.Voxels = UnityEngine.Object.FindObjectOfType<AIVoxelesData>() ??
+                                covers.gameObject.AddComponent<AIVoxelesData>();
+            if (covers.Patrols == null)
+                covers.Patrols = UnityEngine.Object.FindObjectOfType<AIPatrolsData>() ??
+                                 covers.gameObject.AddComponent<AIPatrolsData>();
+            HealHolders(covers);
+            EnsureCollections(covers);
+            if (!TryNavBounds(covers, out var min, out var max, out var first))
             {
-                Plugin.LogSource.LogError("Custom map has no navmesh. Bake one in the SDK before building the map; bots will not move.");
-                HealHolders(covers);
-                EnsureCollections(covers);
+                Plugin.LogSource.LogError("No accessible baked NavMesh found near this map's spawn points or zones. Check the SDK bake and map placement.");
                 return false;
             }
 
-            HealHolders(covers);
-            EnsureCollections(covers);
-
-            if (!BuildVoxelGrid(covers))
+            if (!BuildVoxelGrid(covers, min, max))
                 return false;
 
-            CoverGenerator.Generate(covers);
+            CoverGenerator.Generate(covers, min, max, first);
             PatrolGenerator.Generate(covers);
 
             // the last thing RestoreData does; every bot activation reads this cache
-            CacheField.SetValue(covers, new AICoversDataCache(covers));
+            covers._cache = new AICoversDataCache(covers);
             covers._lastId = MaxPointId(covers) + 1;
 
-            Plugin.Verbose($"AI navigation data generated in {sw.ElapsedMilliseconds} ms: {covers.Points.Count} cover points, " +
+            Plugin.LogSource.LogInfo($"AI navigation data generated in {sw.ElapsedMilliseconds} ms: {covers.Points.Count} cover points, " +
                                      $"{covers.AICorePointsHolder.CorePoints.Count} core points, {covers.Voxels.VoxelsList.Count} voxels");
             return true;
+        }
+
+        // Unity stripped Triangulate in the SPT 5 player. The graph only needs
+        // the walkable extent and one real position for the fallback core.
+        // Start on all spawn islands, then follow adjacent cells on every floor.
+        private static bool TryNavBounds(AICoversData covers, out Vector3 min, out Vector3 max, out Vector3 first)
+        {
+            const float stride = 12f, height = 8f;
+            const float radius = 9.5f; // exceeds the half diagonal of a 12 x 8 x 12 cell
+            var pending = new Queue<(int X, int Y, int Z)>();
+            var seen = new HashSet<(int, int, int)>();
+            void Enqueue(int x, int y, int z)
+            {
+                if (seen.Add((x, y, z)))
+                    pending.Enqueue((x, y, z));
+            }
+            void Seed(Vector3 pos, float range)
+            {
+                if (!NavMesh.SamplePosition(pos, out var hit, range, NavMesh.AllAreas))
+                    return;
+                var p = hit.position;
+                Enqueue(Mathf.RoundToInt(p.x / stride), Mathf.RoundToInt(p.y / height), Mathf.RoundToInt(p.z / stride));
+            }
+
+            foreach (var spawn in UnityEngine.Object.FindObjectsOfType<SpawnPointMarker>())
+                Seed(spawn.transform.position, stride);
+            foreach (var zone in UnityEngine.Object.FindObjectsOfType<BotZone>())
+                Seed(zone.transform.position, 2f * stride);
+            foreach (var core in UnityEngine.Object.FindObjectsOfType<AICorePoint>())
+                Seed(core.transform.position, stride);
+            // A scene can have a baked surface before the game creates its
+            // spawn markers. Only actual hits on the active NavMesh are used.
+            try
+            {
+                foreach (var data in Resources.FindObjectsOfTypeAll<NavMeshData>())
+                {
+                    if (data == null)
+                        continue;
+                    var bounds = data.sourceBounds;
+                    var range = Mathf.Clamp(bounds.extents.magnitude, stride, 256f);
+                    Seed(data.position + data.rotation * bounds.center, range);
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.LogSource.LogWarning($"NavMeshData unavailable, sampling from scene markers instead: {e.Message}");
+            }
+            if (pending.Count == 0)
+                Seed(covers.transform.position, 100f);
+
+            bool found = false;
+            min = max = first = Vector3.zero;
+            while (pending.Count > 0)
+            {
+                if (seen.Count > 100000)
+                    throw new InvalidOperationException("The walkable area exceeds the SDK's AI grid limit.");
+                var (x, y, z) = pending.Dequeue();
+                if (!NavMesh.SamplePosition(new Vector3(x * stride, y * height, z * stride), out var hit, radius, NavMesh.AllAreas))
+                    continue;
+                if (!found)
+                {
+                    min = max = first = hit.position;
+                    found = true;
+                }
+                min = Vector3.Min(min, hit.position);
+                max = Vector3.Max(max, hit.position);
+                Enqueue(x - 1, y, z);
+                Enqueue(x + 1, y, z);
+                Enqueue(x, y - 1, z);
+                Enqueue(x, y + 1, z);
+                Enqueue(x, y, z - 1);
+                Enqueue(x, y, z + 1);
+            }
+            var margin = new Vector3(stride * 0.5f, height * 0.5f, stride * 0.5f);
+            min -= margin;
+            max += margin;
+            return found;
         }
 
         // Every retail map has an AIDoorsHolder (the baked door links' parent); SDK maps have none. The game
@@ -56,7 +149,7 @@ namespace mizmii.CustomMapLoader.AI
             if (UnityEngine.Object.FindObjectOfType<AIDoorsHolder>() != null)
                 return;
             var holder = new GameObject("AIDoorsHolder").AddComponent<AIDoorsHolder>();
-            holder.DoorsLinks = new List<NavMeshDoorLink>();
+            holder.DoorsLinks = new Native.List<NavMeshDoorLink>();
         }
 
         private static int MaxPointId(AICoversData covers)
@@ -70,46 +163,51 @@ namespace mizmii.CustomMapLoader.AI
 
         private static void EnsureCollections(AICoversData covers)
         {
-            if (covers.Points == null) covers.Points = new List<GroupPoint>();
-            if (covers.Ways == null) covers.Ways = new List<GroupPointWay>();
-            if (covers.Pathes == null) covers.Pathes = new List<GroupPointPath>();
+            if (covers.Points == null) covers.Points = new Native.List<GroupPoint>();
+            if (covers.Ways == null) covers.Ways = new Native.List<GroupPointWay>();
+            if (covers.Pathes == null) covers.Pathes = new Native.List<GroupPointPath>();
         }
 
         // Holders created by CreateOrFind, or deserialized from SDK stubs, can carry null lists that
         // game code iterates without checks (an AIPlaceInfoHolder with null Places stalls every
-        // rogue brain). Replace every null List<>/array field with an empty one.
+        // rogue brain). Initialise the collections the game reads during startup.
         private static void HealHolders(AICoversData covers)
         {
-            var holders = new UnityEngine.Object[]
+            // IL2CPP exposes fields through the generated properties. Only initialise missing
+            // collections; leave any authored core points and routes intact.
+            if (covers.AICorePointsHolder != null)
+                covers.AICorePointsHolder.CorePoints ??= new Native.List<AICorePoint>();
+            if (covers.AIPlaceInfoHolder != null)
+                covers.AIPlaceInfoHolder.Places ??= new Native.List<AIPlaceInfo>();
+            if (covers.AIManualPointsHolder != null)
+                covers.AIManualPointsHolder.ManualPoints ??= new Native.List<GroupPoint>();
+            if (covers.AIMinesPositions != null)
             {
-                covers.AICorePointsHolder, covers.AIPlaceInfoHolder, covers.AIManualPointsHolder, covers.AIMinesPositions,
-                covers.AIDangerPlacesHolder, covers.Patrols, covers.Voxels,
-                UnityEngine.Object.FindObjectOfType<AIDoorsHolder>(), UnityEngine.Object.FindObjectOfType<BotZoneEntranceInfo>(),
-            };
-            foreach (var holder in holders)
-            {
-                if (holder == null)
-                    continue;
-                foreach (var f in holder.GetType().GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
-                {
-                    if (f.IsInitOnly || f.GetValue(holder) != null)
-                        continue;
-                    if (f.FieldType.IsArray && f.FieldType.GetArrayRank() == 1)
-                        f.SetValue(holder, Array.CreateInstance(f.FieldType.GetElementType(), 0));
-                    else if (f.FieldType.IsGenericType && f.FieldType.GetGenericTypeDefinition() == typeof(List<>))
-                        f.SetValue(holder, Activator.CreateInstance(f.FieldType));
-                }
+                covers.AIMinesPositions.Mines ??= new Native.List<AIMinePoint>();
+                covers.AIMinesPositions._minesSimple ??= new Native.List<AIMinePoint>();
+                covers.AIMinesPositions._minesPrewarm ??= new Native.List<AIMinePoint>();
             }
-            if (covers.AIPlaceInfoHolder != null && covers.AIPlaceInfoHolder.Places == null)
-                covers.AIPlaceInfoHolder.Places = new List<AIPlaceInfo>();
+            if (covers.AIDangerPlacesHolder != null)
+                covers.AIDangerPlacesHolder.PlacesToAvoid ??= new Native.List<AIDangerPlace>();
+            if (covers.Patrols != null)
+            {
+                covers.Patrols.ContainerLootPoints ??= new Native.List<AILootPoint>();
+                covers.Patrols.SimpleLootPoints ??= new Native.List<AILootPoint>();
+                covers.Patrols.LootPointClusters ??= new Native.List<AILootPointsCluster>();
+                covers.Patrols.ExfiltrationPoints ??= new Native.List<AIExfiltrationPoint>();
+            }
+            if (covers.Voxels != null)
+                covers.Voxels.VoxelsList ??= new Native.List<NavGraphVoxelSimple>();
+            var doors = UnityEngine.Object.FindObjectOfType<AIDoorsHolder>();
+            if (doors != null)
+                doors.DoorsLinks ??= new Native.List<NavMeshDoorLink>();
             if (covers.EntranceInfo == null)
                 covers.EntranceInfo = UnityEngine.Object.FindObjectOfType<BotZoneEntranceInfo>();
+            if (covers.EntranceInfo != null)
+                covers.EntranceInfo.EntranceList ??= new Native.List<BotZoneEntrance>();
         }
 
-        // Bots index the grid by position on every activation (cell = (pos - min) / (10, 5, 10));
-        // a missing grid throws there and the bot never activates. Cover generation buckets into
-        // the grid, so it is built first and starts with empty cells.
-        private static bool BuildVoxelGrid(AICoversData covers)
+        private static bool BuildVoxelGrid(AICoversData covers, Vector3 min, Vector3 max)
         {
             var vox = covers.Voxels;
             if (vox == null)
@@ -118,19 +216,12 @@ namespace mizmii.CustomMapLoader.AI
                 return false;
             }
 
-            var tri = NavMesh.CalculateTriangulation();
-            Vector3 min = tri.vertices[0], max = tri.vertices[0];
-            foreach (var v in tri.vertices)
-            {
-                min = Vector3.Min(min, v);
-                max = Vector3.Max(max, v);
-            }
             min -= new Vector3(10f, 5f, 10f);
             max += new Vector3(10f, 5f, 10f);
             int nx = Mathf.Max(1, Mathf.CeilToInt((max.x - min.x) / 10f));
             int ny = Mathf.Max(1, Mathf.CeilToInt((max.y - min.y) / 5f));
             int nz = Mathf.Max(1, Mathf.CeilToInt((max.z - min.z) / 10f));
-            if (nx * ny * nz > 60000)
+            if ((long)nx * ny * nz > 60000)
             {
                 // voxel ids are ushort-sized in the game
                 Plugin.LogSource.LogError($"Navmesh bounds too large for the AI voxel grid ({nx}x{ny}x{nz} cells). Keep maps within ~2.4 km² and ~150 m of height.");
@@ -143,8 +234,9 @@ namespace mizmii.CustomMapLoader.AI
             vox.MaxX = nx;
             vox.MaxY = ny;
             vox.MaxZ = nz;
-            vox.VoxelesArray = new NavGraphVoxelSimple[nx, ny, nz];
-            vox.VoxelsList = new List<NavGraphVoxelSimple>(nx * ny * nz);
+            var cells = Il2CppSystem.Array.CreateInstance(Il2CppType.Of<NavGraphVoxelSimple>(), nx, ny, nz);
+            vox.VoxelesArray = cells;
+            vox.VoxelsList = new Native.List<NavGraphVoxelSimple>(nx * ny * nz);
             int id = 1;
             for (int x = 0; x < nx; x++)
                 for (int y = 0; y < ny; y++)
@@ -152,8 +244,8 @@ namespace mizmii.CustomMapLoader.AI
                     {
                         // cell origin; the baked convention puts the centre at origin + (5, 2.5, 5)
                         var cell = new NavGraphVoxelSimple(min + new Vector3(x * 10f, y * 5f, z * 10f), x, y, z, id++);
-                        cell.DoorLinks = new List<NavMeshDoorLink>();
-                        vox.VoxelesArray[x, y, z] = cell;
+                        cell.DoorLinks = new Native.List<NavMeshDoorLink>();
+                        cells.SetValue(cell, x, y, z);
                         vox.VoxelsList.Add(cell);
                     }
             Plugin.Verbose($"[AI] voxel grid {nx}x{ny}x{nz} over navmesh bounds {min}..{max}");
@@ -169,7 +261,7 @@ namespace mizmii.CustomMapLoader.AI
             return (ix, iy, iz);
         }
 
-        internal static AICorePoint NearestCore(List<AICorePoint> cores, Vector3 pos)
+        internal static AICorePoint NearestCore(IEnumerable<AICorePoint> cores, Vector3 pos)
         {
             AICorePoint best = null;
             float bestD = float.MaxValue;

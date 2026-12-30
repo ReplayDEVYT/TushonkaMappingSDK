@@ -3,7 +3,7 @@ using System.Reflection;
 using Comfort.Common;
 using EFT;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace mizmii.CustomMapLoader.Loading
 {
@@ -23,7 +23,7 @@ namespace mizmii.CustomMapLoader.Loading
 
         public static bool Available()
         {
-            _locationClass = AccessTools.TypeByName("SAIN.Components.LocationClass");
+            _locationClass = OptionalType.Find("SAIN.Components.LocationClass");
             if (_locationClass == null)
                 return false;
             _found = AccessTools.Field(_locationClass, "_foundLocation");

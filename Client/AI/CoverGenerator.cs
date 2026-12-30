@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using Native = Il2CppSystem.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -51,23 +52,23 @@ namespace mizmii.CustomMapLoader.AI
             public float Dist;
         }
 
-        public static void Generate(AICoversData covers)
+        public static void Generate(AICoversData covers, Vector3 min, Vector3 max, Vector3 first)
         {
             var sw = Stopwatch.StartNew();
-            var gen = ScanCandidates();
+            var gen = ScanCandidates(min, max);
             if (gen.Count < MinComponentSize)
             {
                 // an empty graph leaves every voxel without a search seed and bots never activate
                 Plugin.LogSource.LogWarning($"Only {gen.Count} cover point(s) found along the navmesh; adding open-ground points. " +
                                             "Check that walls use the HighPolyCollider or Terrain layer.");
-                gen.AddRange(OpenGroundPoints(gen.Count));
+                gen.AddRange(OpenGroundPoints(gen.Count, min, max));
             }
             var ways = BuildWays(gen);
             BridgeAndPrune(ref gen, ways);
             Plugin.Verbose($"[AI] {gen.Count} cover points, {ways.Count} ways after bridge/prune ({sw.ElapsedMilliseconds} ms)");
 
-            var cores = SynthesizeCores(gen, ways);
-            covers.AICorePointsHolder.CorePoints = cores;
+            var cores = SynthesizeCores(gen, ways, first);
+            covers.AICorePointsHolder.CorePoints = cores.ToNative();
 
             var points = BuildGroupPoints(gen, cores);
             var byId = new Dictionary<int, GroupPoint>(points.Count);
@@ -81,9 +82,9 @@ namespace mizmii.CustomMapLoader.AI
                 way.IdTarget = w.To;
                 groupWays.Add(way);
             }
-            covers.Points = points;
-            covers.Ways = groupWays;
-            covers.Pathes = new List<GroupPointPath>();
+            covers.Points = points.ToNative();
+            covers.Ways = groupWays.ToNative();
+            covers.Pathes = new Native.List<GroupPointPath>();
 
             var doorLinks = DoorLinkGenerator.Generate();
             List<AILootPoint> loot = null;
@@ -92,10 +93,10 @@ namespace mizmii.CustomMapLoader.AI
             {
                 loot = AIPointGenerator.Containers(cores);
                 exfils = AIPointGenerator.Exfils(cores);
-                covers.Patrols.ContainerLootPoints = loot;
-                covers.Patrols.SimpleLootPoints = new List<AILootPoint>();
-                covers.Patrols.LootPointClusters = new List<AILootPointsCluster>();
-                covers.Patrols.ExfiltrationPoints = exfils;
+                covers.Patrols.ContainerLootPoints = loot.ToNative();
+                covers.Patrols.SimpleLootPoints = new Native.List<AILootPoint>();
+                covers.Patrols.LootPointClusters = new Native.List<AILootPointsCluster>();
+                covers.Patrols.ExfiltrationPoints = exfils.ToNative();
             }
 
             BucketVoxels(covers.Voxels, points, doorLinks, loot, exfils);
@@ -110,15 +111,8 @@ namespace mizmii.CustomMapLoader.AI
 
         // ------------------------------------------------------------------ stage 1: candidates
 
-        private static List<GenPoint> ScanCandidates()
+        private static List<GenPoint> ScanCandidates(Vector3 min, Vector3 max)
         {
-            var tri = NavMesh.CalculateTriangulation();
-            Vector3 min = tri.vertices[0], max = tri.vertices[0];
-            foreach (var v in tri.vertices)
-            {
-                min = Vector3.Min(min, v);
-                max = Vector3.Max(max, v);
-            }
 
             var accepted = new List<GenPoint>();
             var hash = new SpatialHash<GenPoint>(2f);
@@ -183,16 +177,9 @@ namespace mizmii.CustomMapLoader.AI
         }
 
         // navmesh-snapped points on a coarse grid, used when a map has (almost) no walls
-        private static List<GenPoint> OpenGroundPoints(int firstId)
+        private static List<GenPoint> OpenGroundPoints(int firstId, Vector3 min, Vector3 max)
         {
             const float spacing = 6f;
-            var tri = NavMesh.CalculateTriangulation();
-            Vector3 min = tri.vertices[0], max = tri.vertices[0];
-            foreach (var v in tri.vertices)
-            {
-                min = Vector3.Min(min, v);
-                max = Vector3.Max(max, v);
-            }
             var result = new List<GenPoint>();
             var seen = new HashSet<(int, int, int)>();
             for (float x = min.x; x <= max.x; x += spacing)
@@ -356,7 +343,7 @@ namespace mizmii.CustomMapLoader.AI
 
         // core points are the coarse anchors bots group around: a spaced subset of cover points,
         // with ConnectionGroupId = connected component of the ways graph (a navmesh island)
-        private static List<AICorePoint> SynthesizeCores(List<GenPoint> gen, List<GenWay> ways)
+        private static List<AICorePoint> SynthesizeCores(List<GenPoint> gen, List<GenWay> ways, Vector3 first)
         {
             var parent = new Dictionary<int, int>();
             int Find(int x)
@@ -402,20 +389,19 @@ namespace mizmii.CustomMapLoader.AI
                 var core = go.AddComponent<AICorePoint>();
                 core.SetIds(coreId++, group);
                 if (core.ConnectionsAtNet == null)
-                    core.ConnectionsAtNet = new List<AICorePoint>();
+                    core.ConnectionsAtNet = new Native.List<AICorePoint>();
                 cores.Add(core);
             }
 
             // a map with no cover at all still needs one anchor for spawn/patrol lookups
             if (cores.Count == 0)
             {
-                var tri = NavMesh.CalculateTriangulation();
                 var go = new GameObject("Core_1");
                 go.transform.SetParent(root.transform);
-                go.transform.position = tri.vertices[0];
+                go.transform.position = first;
                 var core = go.AddComponent<AICorePoint>();
                 core.SetIds(1, 1);
-                core.ConnectionsAtNet = new List<AICorePoint>();
+                core.ConnectionsAtNet = new Native.List<AICorePoint>();
                 cores.Add(core);
             }
             return cores;
@@ -435,7 +421,7 @@ namespace mizmii.CustomMapLoader.AI
                     g.Tall ? CoverLevel.Stay : CoverLevel.Sit, false, g.WallDir, firePos, PointWithNeighborType.cover);
                 p.CoverType = CoverType.Wall;
                 p.EnvironmentType = g.Indoor ? EnvironmentType.Indoor : EnvironmentType.Outdoor;
-                p.NeighbourhoodsWaysIds = new List<int>(g.WayIds);
+                p.NeighbourhoodsWaysIds = g.WayIds.ToNative();
                 p.CalcDefenceLevel();
                 // let the game compute the rest; these read FirePosition and CoverLevel, so run last
                 try { p.InitLightBorders(); } catch { }
@@ -484,24 +470,24 @@ namespace mizmii.CustomMapLoader.AI
             foreach (var cell in vox.VoxelsList)
             {
                 var idx = ((int)cell.IndexX, (int)cell.IndexY, (int)cell.IndexZ);
-                cell.PointsIds = new List<int>();
-                cell.Points = new List<GroupPoint>();
+                cell.PointsIds = new Native.List<int>();
+                cell.Points = new Native.List<GroupPoint>();
                 cell._closetsPointId = 0;
                 cell.PointStartSearch = null;
                 if (pointsByCell.TryGetValue(idx, out var inside))
                 {
                     var centre = cell.Position + new Vector3(5f, 2.5f, 5f);
                     var closest = inside.OrderBy(p => (p.Position - centre).sqrMagnitude).First();
-                    cell.PointsIds = inside.Select(p => p.Id).ToList();
-                    cell.Points = inside;
+                    cell.PointsIds = inside.Select(p => p.Id).ToNative();
+                    cell.Points = inside.ToNative();
                     cell._closetsPointId = closest.Id;
                     cell.PointStartSearch = closest;
                 }
-                cell.LootPointsIds = lootByCell.TryGetValue(idx, out var lootIds) ? lootIds : new List<int>();
-                cell.ExfiltrationPointsIds = exfilByCell.TryGetValue(idx, out var exfilIds) ? exfilIds : new List<int>();
+                cell.LootPointsIds = lootByCell.TryGetValue(idx, out var lootIds) ? lootIds.ToNative() : new Native.List<int>();
+                cell.ExfiltrationPointsIds = exfilByCell.TryGetValue(idx, out var exfilIds) ? exfilIds.ToNative() : new Native.List<int>();
                 // bots read the resolved list (BotNearDoorData.CurrentDoorLinks), not just the ids
-                cell.DoorLinks = doorByCell.TryGetValue(idx, out var links) ? links : new List<NavMeshDoorLink>();
-                cell.DoorLinksIds = cell.DoorLinks.Select(l => l.Id).ToList();
+                cell.DoorLinks = doorByCell.TryGetValue(idx, out var links) ? links.ToNative() : new Native.List<NavMeshDoorLink>();
+                cell.DoorLinksIds = links != null ? links.Select(l => l.Id).ToNative() : new Native.List<int>();
             }
 
             // empty cells still need a search seed: bots standing in one dereference

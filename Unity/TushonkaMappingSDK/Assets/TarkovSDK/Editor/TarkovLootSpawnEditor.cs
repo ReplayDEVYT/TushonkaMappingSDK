@@ -68,11 +68,19 @@ namespace TarkovSDK.Editor
             public static List<Entry> Items { get; private set; }
             public static string Error { get; private set; }
 
+            internal static void Invalidate()
+            {
+                Items = null;
+                Error = null;
+            }
+
             public static void Load()
             {
+                Invalidate();
                 var root = SptRoot();
-                var itemsPath = Path.Combine(root ?? "", "SPT_Runtime", "SPT_Data", "database", "templates", "items.json");
-                var localePath = Path.Combine(root ?? "", "SPT_Runtime", "SPT_Data", "database", "locales", "global", "en.json");
+                var database = Path.Combine(TarkovMapDefinition.ResolveServerRoot(root), "SPT_Data", "database");
+                var itemsPath = Path.Combine(database, "templates", "items.json");
+                var localePath = Path.Combine(database, "locales", "global", "en.json");
                 if (root == null || !File.Exists(itemsPath))
                 {
                     Error = $"No SPT item database at {itemsPath}. Set Spt Root on a Map Definition.";
@@ -90,7 +98,9 @@ namespace TarkovSDK.Editor
                             continue;
                         var parent = p.Value.Value<string>("_parent");
                         var category = parent != null ? items[parent]?.Value<string>("_name") ?? "" : "";
-                        var name = locale.Value<string>($"{p.Name} Name") ?? p.Value.Value<string>("_name") ?? p.Name;
+                        var name = locale.Value<string>($"{p.Name} Name");
+                        if (string.IsNullOrWhiteSpace(name))
+                            name = p.Value.Value<string>("_name") ?? p.Name;
                         list.Add(new Entry { Template = p.Name, Name = name, Category = category });
                     }
                     Items = list.OrderBy(e => e.Name).ToList();
@@ -108,14 +118,25 @@ namespace TarkovSDK.Editor
 
             internal static string SptRoot()
             {
+                string fallback = null;
+                var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().path;
                 foreach (var guid in AssetDatabase.FindAssets("t:TarkovMapDefinition"))
                 {
                     var def = AssetDatabase.LoadAssetAtPath<TarkovMapDefinition>(AssetDatabase.GUIDToAssetPath(guid));
-                    if (def != null && !string.IsNullOrEmpty(def.SptRoot))
+                    if (def == null || string.IsNullOrWhiteSpace(def.SptRoot))
+                        continue;
+                    if (!string.IsNullOrEmpty(scene) && def.Scenes != null &&
+                        def.Scenes.Any(asset => asset != null && AssetDatabase.GetAssetPath(asset) == scene))
                         return def.SptRoot;
+                    // Skip stale sample paths when a real installation is configured.
+                    if (fallback == null || !HasItems(fallback))
+                        fallback = def.SptRoot;
                 }
-                return null;
+                return fallback;
             }
+
+            private static bool HasItems(string root) =>
+                File.Exists(Path.Combine(TarkovMapDefinition.ResolveServerRoot(root), "SPT_Data", "database", "templates", "items.json"));
         }
     }
 }

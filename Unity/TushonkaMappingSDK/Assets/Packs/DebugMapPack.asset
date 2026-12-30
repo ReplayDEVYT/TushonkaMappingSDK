@@ -17,4 +17,4 @@ MonoBehaviour:
   Order: 0
   Background: {fileID: 2800000, guid: 4b187d34b2b57c347898653106a78abc, type: 3}
   LocationIcon: {fileID: 0}
-  SptRoot: C:/spt41
+  SptRoot:

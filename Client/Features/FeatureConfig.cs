@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
-using SPT.Common.Http;
+using System.Text.Json;
+using SPTushonka.Common.Http;
 
 namespace mizmii.CustomMapLoader.Features
 {
@@ -244,18 +244,17 @@ namespace mizmii.CustomMapLoader.Features
 
 #pragma warning restore CS0649
 
-        private static readonly Dictionary<string, MapFeatures> Maps = new Dictionary<string, MapFeatures>(StringComparer.OrdinalIgnoreCase);
+        private static volatile Dictionary<string, MapFeatures> Maps = new Dictionary<string, MapFeatures>(StringComparer.OrdinalIgnoreCase);
 
         public static async void Load()
         {
             try
             {
                 var json = await Task.Run(() => RequestHandler.GetJsonAsync("/custommaploader/features"));
-                var maps = JsonConvert.DeserializeObject<Dictionary<string, MapFeatures>>(json);
-                Maps.Clear();
+                var maps = JsonSerializer.Deserialize<Dictionary<string, MapFeatures>>(json,
+                    new JsonSerializerOptions { IncludeFields = true, PropertyNameCaseInsensitive = true });
                 if (maps != null)
-                    foreach (var pair in maps)
-                        Maps[pair.Key] = pair.Value;
+                    Maps = new Dictionary<string, MapFeatures>(maps, StringComparer.OrdinalIgnoreCase);
                 Plugin.Verbose($"Map features: {Maps.Count} map(s) with their own raid features");
             }
             catch (Exception e)

@@ -3,7 +3,8 @@ using System.Reflection;
 using Comfort.Common;
 using EFT.Weather;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using Il2CppInterop.Runtime.Injection;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Loading
@@ -32,10 +33,11 @@ namespace mizmii.CustomMapLoader.Loading
         [PatchPrefix]
         private static void Prefix(TODSkySimple __instance)
         {
-            if (!MapRegistry.IsCustomScene(__instance.gameObject.scene) || __instance.GetComponent<SimpleTimeOfDay>() != null)
+            if (!MapRegistry.IsCustomScene(__instance.gameObject.scene) ||
+                (ClassInjector.IsTypeRegisteredInIl2Cpp<SimpleTimeOfDay>() && __instance.GetComponent<SimpleTimeOfDay>() != null))
                 return;
             var time = __instance.GetComponent<TOD_Time>();
-            var driver = __instance.gameObject.AddComponent<SimpleTimeOfDay>();
+            var driver = Plugin.Attach<SimpleTimeOfDay>(__instance.gameObject);
             driver.Freeze = time != null && time.LockCurrentTime;
             Plugin.Verbose($"Simple time of day on {__instance.name}: {(driver.Freeze ? "frozen at the raid's start time" : "follows the raid clock")}");
         }
@@ -43,11 +45,14 @@ namespace mizmii.CustomMapLoader.Loading
 
     internal class SimpleTimeOfDay : MonoBehaviour
     {
+        public SimpleTimeOfDay(IntPtr ptr) : base(ptr) { }
+
         public bool Freeze;
 
         private TODSkySimple _sky;
         private TOD_Time _time;
         private Light _sun;
+        private Light _nativeSun;
         private float _sunIntensity;
         private Color _fogColor;
         private bool _fogCaptured;
@@ -63,8 +68,10 @@ namespace mizmii.CustomMapLoader.Loading
                 return;
             }
             _sunIntensity = _sun.intensity;
-            RenderSettings.sun = _sun;
+            RenderSettings.sun = _nativeSun != null ? _nativeSun : _sun;
         }
+
+        internal void UseNativeSun(Light sun) => _nativeSun = sun;
 
         private void LateUpdate()
         {
@@ -82,7 +89,9 @@ namespace mizmii.CustomMapLoader.Loading
             // 0 below about -2 degrees, 1 above about 10
             float daylight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.035f, 0.17f, toSun.y));
             _sun.intensity = _sunIntensity * daylight;
-            _sun.enabled = daylight > 0.001f;
+            // TODSkySimple samples this transform for its ambient gradient,
+            // even when RenderStack already provides the real directional.
+            _sun.enabled = _nativeSun == null && daylight > 0.001f;
             if (_sky.LightColorGradient != null)
                 _sun.color = _sky.LightColorGradient.Evaluate(toSun.y * 0.5f + 0.5f);
 
@@ -101,7 +110,7 @@ namespace mizmii.CustomMapLoader.Loading
             int dayOfYear;
             try
             {
-                dayOfYear = cycle.DateTime.DayOfYear;
+                dayOfYear = new DateTime(cycle.Year, cycle.Month, cycle.Day).DayOfYear;
             }
             catch (ArgumentOutOfRangeException)
             {

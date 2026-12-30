@@ -46,7 +46,7 @@ namespace TarkovSDK.Editor
                     return _folder;
                 var set = EditorPrefs.GetString(FolderKey, "");
                 if (string.IsNullOrEmpty(set))
-                    set = Path.Combine(TarkovLootSpawnEditor.ItemDatabase.SptRoot() ?? "C:/spt41", "EscapeFromTarkov_Data");
+                    set = Path.Combine(TarkovLootSpawnEditor.ItemDatabase.SptRoot() ?? "", "EscapeFromTarkov_Data");
                 return _folder = set.Replace('\\', '/').TrimEnd('/');
             }
             set
@@ -650,6 +650,41 @@ namespace TarkovSDK.Editor
             _files = files;
         }
 
+        // Interactive clips live in sharedassets, often in another level's file.
+        // Reuse the Asset Importer's native decoder and its persistent cache.
+        internal AudioClip InteractiveSound(GameSerializedFile file, long id)
+        {
+            string key = file.Name + ":" + id;
+            if (_made.TryGetValue(key, out var cached))
+                return cached as AudioClip;
+
+            AudioClip clip = null;
+            string error = null;
+            try
+            {
+                string name = file.Read(id, "m_Name")?.Str("m_Name");
+                if (!string.IsNullOrEmpty(name))
+                {
+                    string path = PathOf(file.Name, GameIndex.Sounds, GameIndex.Clean(name), id, ".wav");
+                    clip = Find<AudioClip>(path);
+                    if (clip == null)
+                    {
+                        clip = TarkovGameSounds.Import(new GameIndexEntry
+                        {
+                            Name = GameIndex.Clean(name), Category = GameIndex.Sounds, Asset = file.Name,
+                            AssetId = id, Signature = $"{GameIndex.Sounds}|{key}"
+                        }, out error);
+                        if (clip != null) Created++;
+                    }
+                }
+            }
+            catch (Exception ex) { error = ex.Message; }
+            if (clip == null)
+                Notes.Add($"Interactive audio {key} could not be imported: {error ?? "no AudioClip"}");
+            _made[key] = clip;
+            return clip;
+        }
+
         private static string Safe(string name)
         {
             name = string.IsNullOrWhiteSpace(name) ? "unnamed" : name.Trim();
@@ -964,7 +999,9 @@ namespace TarkovSDK.Editor
                     store.Notes.Add($"{component.name}: {component.GetType().Name}'s values not all copied ({e.Message})");
                 }
             }
-            var reader = new GameScriptReader { Resolve = (pptr, type) => Resolve(pptr, type) };
+            // Instantiate scripts before assigning fields. Doors commonly point
+            // at a handle on a child visited later in the hierarchy.
+            var staged = new List<(Component component, long id)>();
             foreach (var (go, pathId, scriptName) in scripts)
             {
                 var type = TarkovGameData.ScriptType(scriptName);
@@ -977,12 +1014,29 @@ namespace TarkovSDK.Editor
                 if (component == null)
                     continue;
                 created[pathId] = component;
+                staged.Add((component, pathId));
+            }
+            var reader = new GameScriptReader { Resolve = Resolve };
+            var interactiveReader = new GameScriptReader
+            {
+                Resolve = (ptr, type) =>
+                {
+                    if (type != typeof(AudioClip)) return Resolve(ptr, type);
+                    return files.Resolve(file, ptr, out var source, out var info) && info.ClassId == 83
+                        ? store.InteractiveSound(source, info.PathId) : null;
+                }
+            };
+            foreach (var (component, pathId) in staged)
+            {
+                var type = component.GetType();
+                var parser = component is Door || component is DoorHandle || component is LampController || component is ControlledLampGroup
+                    ? interactiveReader : reader;
                 GameValue header = null;
-                bool read = file.ReadScript(pathId, out header, (r, size) => reader.Read(r, size, type, component));
+                bool read = file.ReadScript(pathId, out header, (r, size) => parser.Read(r, size, type, component));
                 if (component is Behaviour behaviour && header != null)
                     behaviour.enabled = header.Long("m_Enabled") != 0;
                 if (!read)
-                    store.Notes.Add($"{go.name}: {type.Name}'s values not read ({reader.Error}); it has its defaults");
+                    store.Notes.Add($"{component.name}: {type.Name}'s values not read ({parser.Error}); it has its defaults");
             }
 
             foreach (var node in nodes)
@@ -1340,8 +1394,8 @@ namespace TarkovSDK.Editor
                     var b = file.Read(pathId);
                     var body = go.AddComponent<Rigidbody>();
                     body.mass = b.Float("m_Mass");
-                    body.drag = b.Float("m_Drag");
-                    body.angularDrag = b.Float("m_AngularDrag");
+                    body.linearDamping = b.Float("m_LinearDamping");
+                    body.angularDamping = b.Float("m_AngularDamping");
                     body.useGravity = b.Bool("m_UseGravity");
                     body.isKinematic = b.Bool("m_IsKinematic");
                     body.interpolation = (RigidbodyInterpolation)b.Int("m_Interpolate");
@@ -1372,7 +1426,7 @@ namespace TarkovSDK.Editor
                     light.range = l.Float("m_Range");
                     light.spotAngle = l.Float("m_SpotAngle");
                     light.innerSpotAngle = l.Float("m_InnerSpotAngle");
-                    light.cookieSize = l.Float("m_CookieSize");
+                    light.cookieSize2D = Vector2.one * l.Float("m_CookieSize");
                     var shadows = l.Obj("m_Shadows");
                     if (shadows != null)
                     {

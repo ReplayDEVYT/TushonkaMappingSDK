@@ -6,19 +6,32 @@
 
 public class BotZone : global::UnityEngine.MonoBehaviour
 {
-    public float DistanceCoef = 1f;
+    [global::UnityEngine.Serialization.FormerlySerializedAs("DistanceCoef")]
+    public float _distanceCoef = 1f;
+    public float DistanceCoef { get => _distanceCoef; set => _distanceCoef = value; }
     public int Id;
     [global::UnityEngine.SerializeField]
     [global::UnityEngine.Serialization.FormerlySerializedAs("MaxPersons")]
     public int _maxPersons = -1;
     public bool CanSpawnBoss;
     public bool SnipeZone;
-    public global::PatrolWay[] PatrolWays;
-    public global::System.Collections.Generic.List<global::EFT.Game.Spawning.SpawnPointMarker> SpawnPointMarkers;
-    public global::UnspawnPoint[] UnSpawnPoints;
+    [global::UnityEngine.Serialization.FormerlySerializedAs("PatrolWays")]
+    public global::PatrolWay[] _patrolWays;
+    public global::PatrolWay[] PatrolWays { get => _patrolWays; set => _patrolWays = value; }
+    [global::UnityEngine.Serialization.FormerlySerializedAs("SpawnPointMarkers")]
+    public global::System.Collections.Generic.List<global::EFT.Game.Spawning.SpawnPointMarker> _spawnPointMarkers;
+    public global::System.Collections.Generic.List<global::EFT.Game.Spawning.SpawnPointMarker> SpawnPointMarkers { get => _spawnPointMarkers; set => _spawnPointMarkers = value; }
+    [global::UnityEngine.Serialization.FormerlySerializedAs("UnSpawnPoints")]
+    public global::UnspawnPoint[] _unSpawnPoints;
+    public global::UnspawnPoint[] UnSpawnPoints { get => _unSpawnPoints; set => _unSpawnPoints = value; }
     [global::UnityEngine.HideInInspector]
     public bool HasPmcBotSpawns;
+    [global::UnityEngine.HideInInspector]
+    public bool HasSeason01BotSpawns;
+#if UNITY_EDITOR
+    [global::TarkovSDK.LegacyAuthoringField, global::UnityEngine.HideInInspector]
     public global::BotLocationModifier Modifier;
+#endif
     public global::BotZoneNavMeshCutter ZoneNavMeshCutters;
     [global::UnityEngine.HideInInspector]
     public string CoverPointCreatorPresetName;

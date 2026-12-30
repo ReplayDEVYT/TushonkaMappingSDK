@@ -26,6 +26,8 @@ public class CullingObject : global::UnityEngine.MonoBehaviour
     [global::UnityEngine.SerializeField]
     public global::UnityEngine.Transform _transform;
     [global::UnityEngine.SerializeField]
+    public bool _isDynamic;
+    [global::UnityEngine.SerializeField]
     public int _componentsSwitchPerFrameOnEnable = 25;
     [global::UnityEngine.SerializeField]
     public int _objectsSwitchPerFrameOnEnable = 25;

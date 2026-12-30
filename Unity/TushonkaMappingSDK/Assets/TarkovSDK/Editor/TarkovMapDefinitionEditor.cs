@@ -9,8 +9,21 @@ namespace TarkovSDK.Editor
     {
         public override void OnInspectorGUI()
         {
-            DrawDefaultInspector();
             var def = (TarkovMapDefinition)target;
+            var previousRoot = def.SptRoot;
+            DrawDefaultInspector();
+            if (GUILayout.Button("Select SPT game folder"))
+            {
+                var root = EditorUtility.OpenFolderPanel("SPT folder containing EscapeFromTarkov.exe", def.SptRoot, "");
+                if (!string.IsNullOrEmpty(root))
+                {
+                    Undo.RecordObject(def, "Set SPT game folder");
+                    def.SptRoot = root;
+                    EditorUtility.SetDirty(def);
+                }
+            }
+            if (previousRoot != def.SptRoot)
+                TarkovLootSpawnEditor.ItemDatabase.Invalidate();
             DrawScenes(def);
 
             EditorGUILayout.Space();

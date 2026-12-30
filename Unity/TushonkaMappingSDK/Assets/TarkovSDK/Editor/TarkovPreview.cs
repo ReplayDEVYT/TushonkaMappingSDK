@@ -436,14 +436,14 @@ namespace TarkovSDK.Editor
         {
             if (string.IsNullOrEmpty(triggerId) || IgnoredTriggers.Contains(triggerId))
                 return;
-            foreach (var handler in Object.FindObjectsOfType<HandlerTriggerState>())
+            foreach (var handler in TarkovSceneObjects.All<HandlerTriggerState>())
                 if (handler._triggerId == triggerId)
                     foreach (var id in handler._controlledTriggerId ?? new string[0])
                         if (handler._targetState)
                             IgnoredTriggers.Remove(id);
                         else
                             IgnoredTriggers.Add(id);
-            foreach (var handler in Object.FindObjectsOfType<CommonAssets.Scripts.Game.GameTriggers.Handlers.HandlerGameObjectState>(true))
+            foreach (var handler in TarkovSceneObjects.All<CommonAssets.Scripts.Game.GameTriggers.Handlers.HandlerGameObjectState>(FindObjectsInactive.Include))
                 if (handler._triggerId == triggerId)
                     foreach (var go in handler._controlledGameObjects ?? new GameObject[0])
                         if (go != null)
@@ -452,65 +452,65 @@ namespace TarkovSDK.Editor
                             go.SetActive(handler._targetState);
                         }
             // damage and effects only happen to players; say what the raid would do
-            foreach (var handler in Object.FindObjectsOfType<HandlerDamage>())
+            foreach (var handler in TarkovSceneObjects.All<HandlerDamage>())
                 if (handler._triggerIdStartDamage == triggerId && handler._damage != null && handler._damage.Length > 0)
                     Debug.Log($"[Tarkov SDK] Preview: {handler.name} would deal {string.Join(", ", handler._damage.Select(d => $"{d.Amount:0.#} to {d.BodyPartColliderType}"))}" +
                               (handler._damageCount == 1 || handler._damageSecondsInterval < 0.1f ? "" : $", every {handler._damageSecondsInterval:0.##} s until '{handler._triggerIdFinishDamage}'"));
-            foreach (var handler in Object.FindObjectsOfType<HandlerAnimator>())
+            foreach (var handler in TarkovSceneObjects.All<HandlerAnimator>())
                 if (handler._animatorActions != null && handler._animatorActions.Any(a => a.TriggerId == triggerId))
                     Get<AnimatorHandlerSim>(handler).OnTrigger(triggerId);
-            foreach (var handler in Object.FindObjectsOfType<HandlerPlaySoundAdvanced>())
+            foreach (var handler in TarkovSceneObjects.All<HandlerPlaySoundAdvanced>())
             {
                 if (handler._playTriggerId == triggerId)
                     SoundHandler.Play(handler);
                 if (handler._stopTriggerId == triggerId)
                     SoundHandler.Stop(handler);
             }
-            foreach (var handler in Object.FindObjectsOfType<HandlerInteractable>())
+            foreach (var handler in TarkovSceneObjects.All<HandlerInteractable>())
                 if (handler._triggerId == triggerId && handler._interactable != null)
                     (For(handler._interactable) as InteractiveSim)?.TriggerInteract(handler._interactionType);
-            foreach (var handler in Object.FindObjectsOfType<HandlerFilterOnce>())
+            foreach (var handler in TarkovSceneObjects.All<HandlerFilterOnce>())
                 Get<FilterOnceSim>(handler).OnTrigger(triggerId);
             // CustomMapLoader's own listeners (the client plugin runs them in the raid)
-            foreach (var notification in Object.FindObjectsOfType<TarkovSDK.TarkovNotification>(true))
+            foreach (var notification in TarkovSceneObjects.All<TarkovSDK.TarkovNotification>(FindObjectsInactive.Include))
                 if (notification.TriggerId == triggerId)
                     Notify(notification.Notification);
-            foreach (var caption in Object.FindObjectsOfType<TarkovSDK.TarkovCaption>(true))
+            foreach (var caption in TarkovSceneObjects.All<TarkovSDK.TarkovCaption>(FindObjectsInactive.Include))
                 if (caption.TriggerId == triggerId)
                     CaptionPreview.Show(caption);
-            foreach (var health in Object.FindObjectsOfType<TarkovSDK.TarkovHealthChange>(true))
+            foreach (var health in TarkovSceneObjects.All<TarkovSDK.TarkovHealthChange>(FindObjectsInactive.Include))
             {
                 if (health.TriggerId == triggerId)
                     Debug.Log($"[Tarkov SDK] Preview: {health.name} would {HealthText(health)}" + (health.Chance < 1f ? $" ({health.Chance:P0} chance)" : ""));
                 if (health.StopTriggerId == triggerId && health.Repeat != 1)
                     Debug.Log($"[Tarkov SDK] Preview: {health.name} would stop repeating");
             }
-            foreach (var effect in Object.FindObjectsOfType<TarkovSDK.TarkovEffect>(true))
+            foreach (var effect in TarkovSceneObjects.All<TarkovSDK.TarkovEffect>(FindObjectsInactive.Include))
                 if (effect.TriggerId == triggerId && effect.Effects != null)
                     Debug.Log($"[Tarkov SDK] Preview: {effect.name} would give the player " +
                               string.Join(", ", effect.Effects.Where(e => e != null).Select(e => e.Effect == TarkovSDK.TarkovEffect.EffectKind.Buff ? e.Buff.ToString() : e.Effect.ToString())) +
                               (effect.Chance < 1f ? $" ({effect.Chance:P0} chance)" : ""));
-            foreach (var strip in Object.FindObjectsOfType<TarkovSDK.TarkovGearStrip>(true))
+            foreach (var strip in TarkovSceneObjects.All<TarkovSDK.TarkovGearStrip>(FindObjectsInactive.Include))
                 if (strip.TriggerId == triggerId)
                 {
                     Debug.Log($"[Tarkov SDK] Preview: {strip.name} would take the player's gear" + (strip.Container != null ? $" into {strip.Container.name}" : ""));
                     if (strip.Notify)
                         Notify(strip.Notification);
                 }
-            foreach (var force in Object.FindObjectsOfType<TarkovSDK.TarkovForceTransit>(true))
+            foreach (var force in TarkovSceneObjects.All<TarkovSDK.TarkovForceTransit>(FindObjectsInactive.Include))
                 if (force.TriggerId == triggerId)
                     Debug.Log($"[Tarkov SDK] Preview: {force.name} would send the player on through {(force.Transit != null ? force.Transit.name : "its transit")}");
             // shootable triggers' targets: explosions, and the objects they hide
-            foreach (var handler in Object.FindObjectsOfType<HandlerExplosion>())
+            foreach (var handler in TarkovSceneObjects.All<HandlerExplosion>())
                 if (handler._triggerId == triggerId)
                     Get<ExplosionSim>(handler).OnTrigger();
-            foreach (var handler in Object.FindObjectsOfType<HandlerGOState>())
+            foreach (var handler in TarkovSceneObjects.All<HandlerGOState>())
                 GOStateHandler.OnTrigger(handler, triggerId);
-            foreach (var evt in Object.FindObjectsOfType<TarkovSDK.TarkovWorldEvent>(true))
+            foreach (var evt in TarkovSceneObjects.All<TarkovSDK.TarkovWorldEvent>(FindObjectsInactive.Include))
                 if (evt.Start != TarkovSDK.TarkovWorldEvent.StartMode.RaidTime && evt.TriggerId == triggerId && evt.Steps != null && evt.Steps.Count > 0)
                     Get<WorldEventSim>(evt).Begin(false);
             SpawnPreview.OnTrigger(triggerId);
-            foreach (var handler in Object.FindObjectsOfType<HandlerLamp>())
+            foreach (var handler in TarkovSceneObjects.All<HandlerLamp>())
             {
                 if (handler._triggerId != triggerId)
                     continue;
@@ -579,7 +579,7 @@ namespace TarkovSDK.Editor
             ExfilStatus[exfil] = status;
             _lastRealTime = EditorApplication.timeSinceStartup;
             // elevator doors and other subscribers follow it
-            foreach (var door in Object.FindObjectsOfType<ExfiltrationDoor>())
+            foreach (var door in TarkovSceneObjects.All<ExfiltrationDoor>())
                 if (door.Subscribee == exfil)
                     Get<ExfiltrationDoorSim>(door).OnStatusChanged(previous, status);
             ExfilStatusChanged?.Invoke(exfil, status);

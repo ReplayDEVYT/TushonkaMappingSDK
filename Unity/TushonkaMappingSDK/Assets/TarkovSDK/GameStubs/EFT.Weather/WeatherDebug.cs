@@ -6,24 +6,52 @@
 
 namespace EFT.Weather
 {
+    public enum EWindDirection
+    {
+        East = 1,
+        North = 2,
+        West = 3,
+        South = 4,
+        SE = 5,
+        SW = 6,
+        NW = 7,
+        NE = 8,
+    }
+
     [global::System.Serializable]
     public class WeatherDebug
     {
         [global::UnityEngine.SerializeField]
         public bool isEnabled;
-        public bool IsDynamicSunWeatherDebug;
-        [global::UnityEngine.Range(0f, 1f)]
-        public float WindMagnitude;
-        public global::EFT.Weather.WeatherDebug.Direction WindDirection = global::EFT.Weather.WeatherDebug.Direction.North;
-        public global::UnityEngine.Vector2 TopWindDirection;
-        [global::UnityEngine.Range(-1f, 1f)]
-        public float CloudDensity;
+        [global::UnityEngine.Serialization.FormerlySerializedAs("Fog")]
         [global::UnityEngine.Range(0.001f, 0.255f)]
-        public float Fog;
+        public float _fog;
+        public float Fog { get => _fog; set => _fog = value; }
+        [global::UnityEngine.Serialization.FormerlySerializedAs("CloudDensity")]
+        [global::UnityEngine.Range(-1f, 1f)]
+        public float _cloudDensity;
+        public float CloudDensity { get => _cloudDensity; set => _cloudDensity = value; }
+        [global::UnityEngine.Serialization.FormerlySerializedAs("Rain")]
         [global::UnityEngine.Range(0f, 1f)]
-        public float Rain;
+        public float _rain;
+        public float Rain { get => _rain; set => _rain = value; }
+        [global::UnityEngine.Serialization.FormerlySerializedAs("LightningThunderProbability")]
         [global::UnityEngine.Range(0f, 1f)]
-        public float LightningThunderProbability;
+        public float _lightningThunderProbability;
+        public float LightningThunderProbability { get => _lightningThunderProbability; set => _lightningThunderProbability = value; }
+        [global::UnityEngine.Serialization.FormerlySerializedAs("WindMagnitude")]
+        [global::UnityEngine.Range(0f, 1f)]
+        public float _windMagnitude;
+        public float WindMagnitude { get => _windMagnitude; set => _windMagnitude = value; }
+        [global::UnityEngine.Serialization.FormerlySerializedAs("WindDirection")]
+        public global::EFT.Weather.EWindDirection _windDirection = global::EFT.Weather.EWindDirection.North;
+        public global::EFT.Weather.EWindDirection WindDirection { get => _windDirection; set => _windDirection = value; }
+        [global::UnityEngine.Serialization.FormerlySerializedAs("Date")]
+        [global::UnityEngine.SerializeField]
+        public global::TOD_CycleParameters _date;
+        public global::TOD_CycleParameters Date { get => _date; set => _date = value; }
+        public bool IsDynamicSunWeatherDebug;
+        public global::UnityEngine.Vector2 TopWindDirection;
         [global::UnityEngine.Range(-50f, 50f)]
         public float Temperature;
         public bool DebugMieMultiplier;
@@ -42,19 +70,5 @@ namespace EFT.Weather
         public float MBOITScatterSlicesDistributionExp = 1.27f;
         public float MBOITFogSoftScale = 1627f;
         public float MBOITFogSoftPower = 1f;
-        [global::UnityEngine.SerializeField]
-        public global::TOD_CycleParameters Date;
-
-        public enum Direction
-        {
-            East = 1,
-            North = 2,
-            West = 3,
-            South = 4,
-            SE = 5,
-            SW = 6,
-            NW = 7,
-            NE = 8,
-        }
     }
 }

@@ -19,7 +19,7 @@ namespace TarkovSDK.Editor
         public static void Create()
         {
             var scene = EditorSceneManager.GetActiveScene();
-            var level = Object.FindObjectOfType<LevelSettings>();
+            var level = TarkovSceneObjects.First<LevelSettings>();
             if (level == null)
             {
                 EditorUtility.DisplayDialog("Post-Processing Preset", "The active scene has no LevelSettings (Tarkov SDK > Generation > Essential > Map Skeleton In Active Scene).", "OK");

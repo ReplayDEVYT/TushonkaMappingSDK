@@ -29,28 +29,28 @@ namespace mizmii.CustomMapLoader.Diagnostics
                     return;
                 var go = new GameObject("MappingSDK_RaidDiagnostics");
                 DontDestroyOnLoad(go);
-                _running = go.AddComponent<RaidDiagnostics>();
+                _running = Plugin.Attach<RaidDiagnostics>(go);
             };
         }
 
-        private IEnumerator Start()
-        {
-            float timeout = Time.realtimeSinceStartup + 600f;
-            while (!Singleton<GameWorld>.Instantiated || !CameraManager.Exist || CameraManager.Instance.Camera == null)
-            {
-                if (Time.realtimeSinceStartup > timeout)
-                {
-                    Destroy(gameObject);
-                    yield break;
-                }
-                yield return new WaitForSeconds(1f);
-            }
+        public RaidDiagnostics(IntPtr ptr) : base(ptr) { }
+        private float _created;
+        private float _ready;
+        private bool _initial;
 
-            yield return new WaitForSeconds(8f);
-            Report(full: true);
-            yield return new WaitForSeconds(22f);
-            Report(full: false);
-            Destroy(gameObject);
+        private void Awake() => _created = Time.realtimeSinceStartup;
+        private void Update()
+        {
+            float now = Time.realtimeSinceStartup;
+            if (_ready == 0f)
+            {
+                if (now - _created > 600f) { Destroy(gameObject); return; }
+                if (!Singleton<GameWorld>.Instantiated || Camera.main == null) return;
+                _ready = now;
+            }
+            if (!MapRegistry.IsCustomMapActive()) { Destroy(gameObject); return; }
+            if (!_initial && now - _ready >= 8f) { _initial = true; Report(true); }
+            if (now - _ready >= 30f) { Report(false); Destroy(gameObject); }
         }
 
         private void OnDestroy()
@@ -128,7 +128,7 @@ namespace mizmii.CustomMapLoader.Diagnostics
             var tod = camera != null ? camera.GetComponent<TOD_Scattering>() : null;
             var mboit = camera != null ? camera.GetComponent<MBOIT_Scattering>() : null;
             var weather = WeatherController.Instance;
-            sb.AppendLine($"  weather fog: value={(weather != null ? weather.WeatherCurve?.Fog.ToString("0.###") ?? "?" : "no WeatherController")} remapV2={(weather != null && weather.MBOITFogRemapDataV2 != null)} " +
+            sb.AppendLine($"  weather fog: value={(weather != null ? weather.WeatherCurve?.Fog.ToString("0.###") ?? "?" : "no WeatherController")} " +
                           $"TOD_Scattering={(tod != null ? $"on={tod.enabled} mboit={tod.MBOIT} density={tod.GlobalDensity:0.#####}" : "none")} " +
                           $"MBOIT_Scattering={(mboit != null ? $"on={mboit.enabled} density={mboit.GlobalDensity:0.#####}" : "none")}");
         }
@@ -149,7 +149,7 @@ namespace mizmii.CustomMapLoader.Diagnostics
             {
                 var system = MonoBehaviourSingleton<Audio.AmbientSubsystem.AmbientAudioSystem>.Instance;
                 sb.AppendLine($"  ambient system: {Path(system.transform)} initialised={system.Initialized} season={system.CurrentSeasonStatus} " +
-                              $"data={Name(system.AmbientSoundData)} effects={Name(system.EffectsData)} spatial audio initialised={Audio.SpatialSystem.SpatialAudioSystem.Initialized}");
+                              $"data={Name(system.AmbientSoundData)} effects={Name(system.EffectsData)} spatial audio initialised={(Audio.SpatialSystem.SpatialAudioSystem.Instantiated && Audio.SpatialSystem.SpatialAudioSystem.Instance.Initialized)}");
                 foreach (var group in system.GetComponentsInChildren<Audio.AmbientSubsystem.AmbientSoundPlayerGroup>(true))
                     sb.AppendLine($"  group {group.name} active={group.gameObject.activeInHierarchy} mixer={group._outputMixerGroup?.name ?? "none"} players={group._soundPlayers.Count} playing={group.IsPlaying}");
             }

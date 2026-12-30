@@ -73,8 +73,8 @@ namespace TarkovSDK.Editor
             if (_trees == null || now > _nextScan)
             {
                 _nextScan = now + 2.0;
-                _trees = Object.FindObjectsOfType<TreeWind>().ToList();
-                _wires = Object.FindObjectsOfType<TarkovWire>(true).Length > 0;
+                _trees = TarkovSceneObjects.All<TreeWind>().ToList();
+                _wires = TarkovSceneObjects.All<TarkovWire>(FindObjectsInactive.Include).Length > 0;
                 foreach (var tree in _trees)
                     Apply(tree);
             }
@@ -82,7 +82,7 @@ namespace TarkovSDK.Editor
             float angle = Direction * Mathf.Deg2Rad;
             var wind = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * Strength;
             ApplyWindToPlants(wind);
-            var controller = Object.FindObjectOfType<WindController>(true);
+            var controller = TarkovSceneObjects.First<WindController>(FindObjectsInactive.Include);
             UpdateWires(controller != null && controller.Wires != null ? controller.Wires : new WiresController(), wind);
 
             // the sway only moves while the Scene view redraws
@@ -158,7 +158,7 @@ namespace TarkovSDK.Editor
         private static void Clear()
         {
             // every tree's, including blocks set before a script reload emptied Applied
-            foreach (var tree in Object.FindObjectsOfType<TreeWind>(true))
+            foreach (var tree in TarkovSceneObjects.All<TreeWind>(FindObjectsInactive.Include))
                 if (tree.TryGetComponent<Renderer>(out var renderer))
                     renderer.SetPropertyBlock(null);
             Applied.Clear();

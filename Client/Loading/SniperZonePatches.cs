@@ -7,7 +7,7 @@ using EFT;
 using EFT.Interactive;
 using EFT.InventoryLogic;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Loading
@@ -26,25 +26,25 @@ namespace mizmii.CustomMapLoader.Loading
         private const string Prefix = "SDK_ImmuneItem ";
         private static readonly Dictionary<int, string[]> Items = new Dictionary<int, string[]>();
 
-        protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(SniperFiringZone), nameof(SniperFiringZone.IsPlayerCanBeDamaged));
+        // The eligibility check is inlined inside the native fire coroutine. Check only
+        // SDK-specific exemptions at Shoot and leave the native firing loop intact.
+        protected override MethodBase GetTargetMethod() => AccessTools.Method(typeof(SniperFiringZone), nameof(SniperFiringZone.Shoot));
 
-        [PatchPostfix]
-        private static void Postfix(SniperFiringZone __instance, IPlayer player, ref bool __result)
+        [PatchPrefix]
+        private static bool BeforeShot(SniperFiringZone __instance, IPlayer __0)
         {
-            if (!__result || !MapRegistry.IsCustomMapActive())
-                return;
+            if (__0 == null || !MapRegistry.IsCustomMapActive())
+                return true;
             var templates = ImmuneItems(__instance);
             if (templates.Length == 0 || !Singleton<GameWorld>.Instantiated)
-                return;
-            var alive = Singleton<GameWorld>.Instance.GetAlivePlayerByProfileID(player.ProfileId);
+                return true;
+            var alive = Singleton<GameWorld>.Instance.GetAlivePlayerByProfileID(__0.ProfileId);
             if (alive?.Inventory == null)
-                return;
+                return true;
             foreach (var item in alive.Inventory.GetPlayerItems(EPlayerItems.InRaidItems))
                 if (Array.IndexOf(templates, item.TemplateId.ToString()) >= 0)
-                {
-                    __result = false;
-                    return;
-                }
+                    return false;
+            return true;
         }
 
         private static string[] ImmuneItems(SniperFiringZone zone)
@@ -52,8 +52,15 @@ namespace mizmii.CustomMapLoader.Loading
             int key = zone.GetInstanceID();
             if (Items.TryGetValue(key, out var cached))
                 return cached;
-            var list = zone.transform.Cast<Transform>().Where(t => t.name.StartsWith(Prefix, StringComparison.Ordinal))
-                           .Select(t => t.name.Substring(Prefix.Length).Trim().Split(' ')[0].ToLowerInvariant()).ToArray();
+            var matches = new List<string>();
+            var parent = zone.transform;
+            for (var i = 0; i < parent.childCount; i++)
+            {
+                var name = parent.GetChild(i).name;
+                if (name.StartsWith(Prefix, StringComparison.Ordinal))
+                    matches.Add(name.Substring(Prefix.Length).Trim().Split(' ')[0].ToLowerInvariant());
+            }
+            var list = matches.ToArray();
             Items[key] = list;
             if (list.Length > 0)
                 Plugin.Verbose($"Sniper zone {zone.name}: players carrying {string.Join(", ", list)} aren't shot");

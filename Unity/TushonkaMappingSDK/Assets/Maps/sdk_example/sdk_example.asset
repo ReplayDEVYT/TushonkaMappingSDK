@@ -18,5 +18,5 @@ MonoBehaviour:
   EntirelyIndoors: 0
   OutputFolder: Build
   CreatePackage: 1
-  DeployToGame: 1
-  SptRoot: C:/spt41
+  DeployToGame: 0
+  SptRoot:

@@ -28,6 +28,8 @@ public class SpatialAudioRoom : global::UnityEngine.MonoBehaviour
     [global::UnityEngine.SerializeField]
     [global::UnityEngine.HideInInspector]
     public global::UnityEngine.Bounds _bounds;
+    [global::UnityEngine.HideInInspector]
+    public global::Audio.SpatialSystem.AudioRoomAreaColliderCache[] _colliderCache;
     public global::Audio.AmbientSubsystem.RoomAmbientData AmbientData;
     public bool OnlyWired = true;
 

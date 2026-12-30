@@ -16,10 +16,14 @@ namespace Audio.SpatialSystem
         public float Depth = 3f;
         [global::UnityEngine.Tooltip("Optionally give the portal a unique name for more informative debug messages.")]
         public string portalName;
+#if UNITY_EDITOR
+        [global::TarkovSDK.LegacyAuthoringField]
         [global::UnityEngine.Tooltip("this function is used to try to adjust the size of the portal to the surrounding geometry")]
         public bool FitToGeometry;
+        [global::TarkovSDK.LegacyAuthoringField]
         [global::UnityEngine.Tooltip("experimental function to try to automatically set rotations for the portal")]
         public bool AutoRotate;
+#endif
         public global::Audio.SpatialSystem.BaseSpatialAudioPortal.PortalType portalType;
         public global::Audio.SpatialSystem.BaseSpatialAudioPortal.PortalState state;
         public global::UnityEngine.BoxCollider portalCollider;

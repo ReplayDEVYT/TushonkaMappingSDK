@@ -804,7 +804,7 @@ namespace TarkovSDK.Editor
                 }
             }
             DrawMaterialProperties(_editing);
-            if (AssetPreview.IsLoadingAssetPreview(_editing.GetInstanceID()))
+            if (AssetPreview.IsLoadingAssetPreview(_editing.GetEntityId()))
                 Repaint();
         }
 

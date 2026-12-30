@@ -43,15 +43,18 @@ namespace TarkovSDK.Editor
 
         // _Ids of every other custom map next to this one and every retail location in the SPT install,
         // and how each shows on the map select screen (for the Map Select tab)
+        private bool _usesSpt5LocationFields;
+
         private void LoadUsedIds()
         {
+            _usesSpt5LocationFields = false;
             _usedIds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             _others = new List<(string, string, Vector2, bool, bool, string)>();
             var dirs = new List<string>();
             var modMaps = Path.GetDirectoryName(MapDir);
             if (Directory.Exists(modMaps))
                 dirs.AddRange(Directory.GetDirectories(modMaps));
-            var retail = Path.Combine(_definition.SptRoot ?? "", "SPT_Runtime", "SPT_Data", "database", "locations");
+            var retail = Path.Combine(TarkovMapDefinition.ResolveServerRoot(_definition.SptRoot), "SPT_Data", "database", "locations");
             if (Directory.Exists(retail))
                 dirs.AddRange(Directory.GetDirectories(retail));
 
@@ -70,6 +73,8 @@ namespace TarkovSDK.Editor
                         _usedIds[id] = folder;
                     int x = data.Value<int?>("IconX") ?? 0, y = data.Value<int?>("IconY") ?? 0;
                     bool custom = NormalizePath(Path.GetDirectoryName(dir)) == NormalizePath(modMaps);
+                    if (!custom && data["HighLevelLocationId"] != null && data["LockedByQuest"] != null)
+                        _usesSpt5LocationFields = true;
                     var locationId = data.Value<string>("Id");
                     // sandbox_high shares Ground Zero's button, factory4_night Factory's; hideout isn't a raid
                     if (string.IsNullOrEmpty(locationId) || folder == "sandbox_high" || folder == "factory4_night" || folder == "hideout")

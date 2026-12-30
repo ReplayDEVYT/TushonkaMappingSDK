@@ -1,0 +1,54 @@
+# SPT 5.0.1, EFT 48982. Exact legacy contracts retained for opening authoring scenes.
+# These entries are not proof of working run-time components. See README.md.
+# Difference<TAB>symbol<TAB>authored signature<TAB>observed interop signature
+
+# Obsolete weather components retained in the editor and excluded during scene export.
+no-owner	EFT.Weather.TodLightSetter._forceIndoorIntensity	System.Single	-
+no-owner	EFT.Weather.TodLightSetter._sunVisibilityCurve	UnityEngine.AnimationCurve	-
+no-owner	SnowWetRenderer.AlbedoTex	UnityEngine.Texture2D	-
+no-owner	SnowWetRenderer.BumpMap	UnityEngine.Texture2D	-
+no-owner	SnowWetRenderer.DiffuseColor	UnityEngine.Color	-
+no-owner	SnowWetRenderer.GlitterIntensity	System.Single	-
+no-owner	SnowWetRenderer.GlitterThreshold	System.Single	-
+no-owner	SnowWetRenderer.Glossness	System.Single	-
+no-owner	SnowWetRenderer.NoiseMap	UnityEngine.Texture2D	-
+no-owner	SnowWetRenderer.Opaqueness	System.Single	-
+no-owner	SnowWetRenderer.ScreenNoiseTiling	UnityEngine.Vector2	-
+no-owner	SnowWetRenderer.SnowSpecularFactor	UnityEngine.Vector4	-
+no-owner	SnowWetRenderer.SnowTransition	System.Single	-
+no-owner	SnowWetRenderer.SparklingsCount	System.Int32	-
+no-owner	SnowWetRenderer.SpecColor	UnityEngine.Color	-
+no-owner	SnowWetRenderer.SpecularMap	UnityEngine.Texture2D	-
+no-owner	SnowWetRenderer.SpringSnowFactor	UnityEngine.Vector3	-
+no-owner	SnowWetRenderer.StormEnabled	System.Boolean	-
+no-owner	SnowWetRenderer.WetAngleMax	System.Single	-
+no-owner	SnowWetRenderer.WetAngleMin	System.Single	-
+no-owner	SnowWetRenderer.WetBias	System.Single	-
+no-owner	SnowWetRenderer.WetFactor	System.Single	-
+no-owner	SnowWetRenderer.WetShader	UnityEngine.Shader	-
+no-owner	SnowWetRenderer.Wetting	System.Single	-
+no-owner	SnowWetRenderer._DampingDistance	System.Single	-
+no-owner	SnowWetRenderer._noiseTilingFactor	UnityEngine.Vector2	-
+no-owner	SnowWetRenderer._snowCopyMaterial	UnityEngine.Material	-
+no-owner	SnowWetRenderer._snowSparkling	UnityEngine.Material	-
+no-owner	SnowWetRenderer._textureTilingFactor	UnityEngine.Vector2	-
+no-owner	SnowWetRenderer._wetMaterial	UnityEngine.Material	-
+no-owner	SnowWetRenderer._wetMesh	UnityEngine.Mesh	-
+no-owner	WinterEventVisual.CLOUDS_MAX	System.Single	-
+no-owner	WinterEventVisual.Clouds	UnityEngine.Vector2	-
+no-owner	WinterEventVisual.Common	UnityEngine.Vector2	-
+no-owner	WinterEventVisual.FOG_MAX	System.Single	-
+no-owner	WinterEventVisual.Fog	UnityEngine.Vector2	-
+no-owner	WinterEventVisual.Opaqueness	UnityEngine.Vector2	-
+no-owner	WinterEventVisual.SNOWY_MAX	System.Single	-
+no-owner	WinterEventVisual.SNOW_FLAKES_MAX	System.Single	-
+no-owner	WinterEventVisual.SnowFlakes	UnityEngine.Vector2	-
+no-owner	WinterEventVisual.SnowFlakesSideSpeedIncrementSeconds	System.Single	-
+no-owner	WinterEventVisual.SnowFlakesSideSpeedMaximum	System.Single	-
+no-owner	WinterEventVisual.Snowy	UnityEngine.Vector2	-
+no-owner	WinterEventVisual.WIND_MAX	System.Single	-
+no-owner	WinterEventVisual.Wind	UnityEngine.Vector2	-
+no-owner	WinterEventVisual.WinterWeatherObstacle	WeatherObstacle	-
+type-missing	EFT.Weather.TodLightSetter	Assembly-CSharp	-
+type-missing	SnowWetRenderer	Assembly-CSharp	-
+type-missing	WinterEventVisual	Assembly-CSharp	-

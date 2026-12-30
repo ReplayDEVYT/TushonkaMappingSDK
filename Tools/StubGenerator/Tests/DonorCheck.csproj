@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NuGetAudit>false</NuGetAudit>
+    <RestoreSources>$(MSBuildProjectDirectory)</RestoreSources>
+    <AssetsDir>$(MSBuildThisFileDirectory)../../../Unity/TushonkaMappingSDK/Assets/TarkovSDK</AssetsDir>
+    <DefineConstants Condition="'$(EditorSchema)' == 'true'">$(DefineConstants);UNITY_EDITOR</DefineConstants>
+  </PropertyGroup>
+  <Target Name="CheckPaths" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(UnityRefs)/UnityEngine.CoreModule.dll')" Text="Set UnityRefs to the Unity editor's Data/Managed/UnityEngine directory." />
+    <Error Condition="!Exists('$(Stubs)/_Global/LevelSettings.cs')" Text="Set Stubs to the generated GameStubs directory." />
+    <Error Condition="'$(EditorSchema)' == 'true' and !Exists('$(PostProcessing)')" Text="Set PostProcessing to the compiled Unity.Postprocessing.Runtime.dll." />
+  </Target>
+  <ItemGroup>
+    <Compile Include="DonorCheck.cs" />
+    <Compile Include="$(AssetsDir)/Editor/TarkovGameFiles.cs;$(AssetsDir)/Editor/TarkovGameTypeTrees.cs;$(AssetsDir)/Editor/TarkovGameScripts.cs" />
+    <Compile Include="$(Stubs)/**/*.cs" />
+    <Reference Include="$(UnityRefs)/UnityEngine*.dll" />
+    <Reference Condition="'$(EditorSchema)' == 'true'" Include="Unity.Postprocessing.Runtime" HintPath="$(PostProcessing)" />
+  </ItemGroup>
+</Project>

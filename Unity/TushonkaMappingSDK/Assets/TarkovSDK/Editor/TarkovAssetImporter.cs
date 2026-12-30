@@ -23,7 +23,7 @@ namespace TarkovSDK.Editor
     public class TarkovAssetImporter : EditorWindow
     {
         private const string CacheFolder = "Library/TarkovSDK/AssetImporter";
-        private const int CacheVersion = 4;
+        private const int CacheVersion = 5;
         private const string DragKey = "TarkovSDK.GameAsset";
         private static readonly int[] PageSizes = { 24, 48, 96, 192 };
         private static readonly string[] Sorts = { "Name", "Most Used", "Largest", "Smallest" };
@@ -156,7 +156,7 @@ namespace TarkovSDK.Editor
                 DrawFolders();
             if (!TarkovGameData.Available)
             {
-                EditorGUILayout.HelpBox($"No game install at {TarkovGameData.Folder}. Set Spt Root on your Map Definition, or press Change... and pick the game's EscapeFromTarkov_Data folder.",
+                EditorGUILayout.HelpBox($"No game install at {TarkovGameData.Folder}. Set Spt Root on your Map Definition, or press Change... and pick the EscapeFromTarkov_Data folder from SPT 5.0.1 (Unity 6000.5.7f1).",
                     MessageType.Warning);
                 return;
             }

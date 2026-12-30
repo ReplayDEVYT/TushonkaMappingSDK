@@ -1,9 +1,9 @@
 using System.IO;
 using System.Reflection;
-using System.Threading.Tasks;
+using Il2CppSystem.Threading.Tasks;
 using Audio.SpatialSystem;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace mizmii.CustomMapLoader.Loading
 {
@@ -18,14 +18,22 @@ namespace mizmii.CustomMapLoader.Loading
     // (Patch_SpatialAudioInit and Patch_OcclusionWhenUninitialized), used with the author's permission.
     internal class SpatialAudioInitPatch : ModulePatch
     {
+        private static SpatialAudioSystem _withoutBake;
+
+        internal static bool HasNoBake(SpatialAudioSystem system) =>
+            _withoutBake != null && _withoutBake == system && !system.Initialized &&
+            MapRegistry.IsCustomMapActive();
+
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(SpatialAudioSystem), nameof(SpatialAudioSystem.Initialize));
+            return AccessTools.Method(typeof(SpatialAudioSystem), nameof(SpatialAudioSystem.Initialize),
+                new[] { typeof(Il2CppSystem.Threading.CancellationToken), typeof(Il2CppSystem.IProgress<float>) });
         }
 
         [PatchPrefix]
         private static bool Prefix(SpatialAudioSystem __instance, ref Task __result)
         {
+            _withoutBake = null;
             if (!MapRegistry.IsCustomMapActive())
             {
                 Plugin.Verbose("SpatialAudioSystem.Initialize: not a custom map, running the original");
@@ -39,10 +47,24 @@ namespace mizmii.CustomMapLoader.Loading
                 Plugin.Verbose($"Custom map: spatial audio from {Path.GetFileName(bake)} ({info.roomsCount} rooms, {info.portalsCount} portals)");
                 return true;
             }
-            Plugin.Verbose("Custom map: no baked spatial audio; spatial audio (occlusion) is not initialised and sounds play unoccluded.");
+            _withoutBake = __instance;
+            Plugin.LogSource.LogInfo("Custom map has no usable spatial bake. Using audio without baked occlusion.");
             __result = Task.CompletedTask;
             return false;
         }
+    }
+
+    // The local-game start coroutine in 5.0.1 calls Sync even when initialization
+    // completed without a bake. Its data containers do not exist on that path.
+    // Leave the native operation intact for every other instance.
+    internal sealed class SpatialAudioSyncPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.DeclaredMethod(typeof(SpatialAudioSystem), nameof(SpatialAudioSystem.Sync), System.Type.EmptyTypes);
+
+        [PatchPrefix]
+        private static bool Prefix(SpatialAudioSystem __instance) =>
+            !SpatialAudioInitPatch.HasNoBake(__instance);
     }
 
     // The game reads the bake from StreamingAssets/<relativeBakeDataPath>; an SDK map's is in its audio folder
@@ -52,63 +74,88 @@ namespace mizmii.CustomMapLoader.Loading
             AccessTools.Constructor(typeof(SpatialAudioDataLoader), new[] { typeof(string), typeof(UnityEngine.MonoBehaviour) });
 
         [PatchPostfix]
-        private static void Postfix(SpatialAudioDataLoader __instance, string dataPath)
+        private static void Postfix(SpatialAudioDataLoader __instance, string __0)
         {
             if (File.Exists(__instance._fullPath) || !MapRegistry.IsCustomMapActive())
                 return;
-            var file = MapRegistry.FindAudioFile(Path.GetFileName(dataPath));
+            var file = MapRegistry.FindAudioFile(Path.GetFileName(__0));
             if (file != null)
                 __instance._fullPath = file;
         }
     }
 
-    // Meta XR acoustics load their files through StreamingAssets (MetaXRAcousticMap.LoadMapAsync and
-    // MetaXRAcousticGeometry.LoadGeometryAsync take the path below it); an SDK map's are in its audio
-    // folder, reached from StreamingAssets with a relative path
+    // IL2CPP inlines the two coroutine factories into StartInternal and ReadFile. Redirect
+    // the serialized path before those callers capture it in the coroutine's state.
     internal class MetaAcousticPathPatch : ModulePatch
     {
-        private readonly MethodBase _target;
-
-        private MetaAcousticPathPatch(MethodBase target)
-        {
-            _target = target;
-        }
-
-        protected override MethodBase GetTargetMethod() => _target;
-
-        public static MetaAcousticPathPatch[] All()
-        {
-            var patches = new System.Collections.Generic.List<MetaAcousticPathPatch>();
-            foreach (var (type, method) in new[] { ("MetaXRAcousticMap", "LoadMapAsync"), ("MetaXRAcousticGeometry", "LoadGeometryAsync") })
-            {
-                var target = AccessTools.Method(AccessTools.TypeByName(type), method, new[] { typeof(string) });
-                if (target != null)
-                    patches.Add(new MetaAcousticPathPatch(target));
-            }
-            return patches.ToArray();
-        }
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.DeclaredMethod(typeof(MetaXRAcousticMap), nameof(MetaXRAcousticMap.StartInternal),
+                new[] { typeof(bool) });
 
         [PatchPrefix]
-        private static void Prefix(ref string __0)
+        private static void Prefix(MetaXRAcousticMap __instance)
         {
-            if (string.IsNullOrEmpty(__0) || !MapRegistry.IsCustomMapActive())
-                return;
-            var streaming = UnityEngine.Application.streamingAssetsPath;
-            if (File.Exists(Path.Combine(streaming, __0)))
-                return;
-            var file = MapRegistry.FindAudioFile(Path.GetFileName(__0));
-            if (file == null)
-                return;
-            __0 = MakeRelative(streaming, file).Replace(Path.DirectorySeparatorChar, '/');
-            Plugin.Verbose($"Meta acoustics: {Path.GetFileName(file)} from the map's audio folder");
+            var file = Sidecar(__instance, __instance.relativeFilePath);
+            if (file != null)
+                __instance.relativeFilePath = Relative(file);
         }
 
-        // Path.GetRelativePath, which netstandard2.1's Unity runtime may lack
-        private static string MakeRelative(string from, string to)
+        internal static string Relative(string file) =>
+            Path.GetRelativePath(UnityEngine.Application.dataPath, file).Replace(Path.DirectorySeparatorChar, '/');
+
+        internal static string Sidecar(UnityEngine.MonoBehaviour component, string original)
         {
-            var fromUri = new System.Uri(Path.GetFullPath(from).TrimEnd(Path.DirectorySeparatorChar, '/') + "/");
-            var toUri = new System.Uri(Path.GetFullPath(to));
-            return System.Uri.UnescapeDataString(fromUri.MakeRelativeUri(toUri).ToString());
+            // ReadFile can run during Awake, before Scene.isLoaded becomes true.
+            if (string.IsNullOrEmpty(original) ||
+                (!MapRegistry.IsCustomScene(component.gameObject.scene) && !MapRegistry.IsCustomMapActive()))
+                return null;
+            // Meta XR resolves RelativeFilePath from the game's Data directory.
+            // Using StreamingAssets here adds one extra ".." and misses every sidecar.
+            var path = Path.Combine(UnityEngine.Application.dataPath, original);
+            if (File.Exists(path) && !MapRegistry.IsCustomScene(component.gameObject.scene))
+                return null;
+            var file = MapRegistry.FindAudioFile(Path.GetFileName(original));
+            if (file == null || (File.Exists(path) && !string.Equals(Path.GetFullPath(path),
+                    Path.GetFullPath(file), System.StringComparison.OrdinalIgnoreCase)))
+                return null;
+            return file;
+        }
+    }
+
+    internal sealed class MetaGeometryPathPatch : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod() =>
+            AccessTools.DeclaredMethod(typeof(MetaXRAcousticGeometry), nameof(MetaXRAcousticGeometry.ReadFile),
+                System.Type.EmptyTypes);
+
+        [PatchPrefix]
+        private static bool Prefix(MetaXRAcousticGeometry __instance, ref bool __result)
+        {
+            var file = MetaAcousticPathPatch.Sidecar(__instance, __instance.relativeFilePath);
+            if (file == null)
+                return true;
+            var relative = MetaAcousticPathPatch.Relative(file);
+            __instance.relativeFilePath = relative;
+            var cached = __instance._cachedFilePath;
+            if (!string.IsNullOrEmpty(cached))
+                __instance._cachedFilePath = Path.IsPathRooted(cached) ? file : relative;
+
+            // The Windows native file reader reports 2001 for valid non-ASCII paths.
+            // Use the game's own memory loader so it still applies the mesh flags and transform.
+            if (System.Array.Exists(file.ToCharArray(), c => c > 127))
+            {
+                try
+                {
+                    __result = __instance.LoadGeometryFromBytes(File.ReadAllBytes(file), file);
+                    if (__result)
+                        return false;
+                }
+                catch (System.Exception ex)
+                {
+                    Plugin.LogSource.LogWarning($"Meta acoustics: {Path.GetFileName(file)} memory read failed ({ex.GetType().Name})");
+                }
+            }
+            return true;
         }
     }
 
@@ -137,26 +184,34 @@ namespace mizmii.CustomMapLoader.Loading
         }
 
         [PatchPrefix]
-        private static bool Prefix(ref int __result)
+        private static bool Prefix(SpatialAudioSystem __instance, ref int __result)
         {
-            if (SpatialAudioSystem.Initialized)
+            if (__instance.Initialized || !MapRegistry.IsCustomMapActive())
                 return true;
             __result = -1;
             return false;
         }
     }
 
-    // Interactive objects (breakable windows, doors) occlude their sounds through
-    // ProcessInteractiveObjectOcclusion, which also throws on an uninitialised system. For a window
+    // IL2CPP inlines ProcessInteractiveObjectOcclusion at each call site. Guard the shared
+    // CheckOcclusion implementation for interactive objects (breakable windows, doors). For a window
     // the throw comes from PlayHitSound inside WindowBreaker.BreakByHit, after the impact effect but
     // before the glass breaks: only the first shot cracked it, later shots just spawned particles.
     // Skipped until the system is initialised; the sound then plays unoccluded.
     internal class InteractiveOcclusionWhenUninitializedPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod() =>
-            AccessTools.Method(typeof(SpatialAudioSystem), nameof(SpatialAudioSystem.ProcessInteractiveObjectOcclusion));
+            AccessTools.DeclaredMethod(typeof(InteractiveObjectOccluder), nameof(InteractiveObjectOccluder.CheckOcclusion),
+                new[] { typeof(string), typeof(BetterSource), typeof(UnityEngine.Vector3), typeof(EOcclusionTest) });
 
         [PatchPrefix]
-        private static bool Prefix() => SpatialAudioSystem.Initialized;
+        private static bool Prefix(InteractiveObjectOccluder __instance, ref bool __result)
+        {
+            var system = __instance?._audioSystem;
+            if ((system != null && system.Initialized) || !MapRegistry.IsCustomMapActive())
+                return true;
+            __result = false;
+            return false;
+        }
     }
 }

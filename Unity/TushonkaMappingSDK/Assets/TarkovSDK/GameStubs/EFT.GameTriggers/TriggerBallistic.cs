@@ -14,5 +14,18 @@ namespace EFT.GameTriggers
         public global::EFT.Ballistics.BallisticCollider _targetCollider;
         [global::UnityEngine.SerializeField]
         public bool _once;
+        [global::UnityEngine.SerializeField]
+        public bool _canBreakByKnife;
+        [global::UnityEngine.SerializeField]
+        public float _damageThreshold;
+        [global::UnityEngine.SerializeField]
+        public global::EFT.GameTriggers.TriggerBallistic.ETriggerCause _triggerCause = global::EFT.GameTriggers.TriggerBallistic.ETriggerCause.BallisticHit | global::EFT.GameTriggers.TriggerBallistic.ETriggerCause.Explosion;
+
+        [global::System.Flags]
+        public enum ETriggerCause
+        {
+            BallisticHit = 1,
+            Explosion = 2
+        }
     }
 }

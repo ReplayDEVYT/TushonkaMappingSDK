@@ -16,7 +16,7 @@ MonoBehaviour:
   Scenes:
   - {fileID: 102900000, guid: 19d0601d89674a94a86f13bcdef23588, type: 3}
   OutputFolder: Build
-  DeployToGame: 1
-  SptRoot: C:/spt41
+  DeployToGame: 0
+  SptRoot:
   ClientPluginFolder: sp_construct
   ServerModFolder: sp_construct

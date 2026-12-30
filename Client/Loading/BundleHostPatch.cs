@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using EFT.AssetsManager;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Loading
@@ -26,17 +26,22 @@ namespace mizmii.CustomMapLoader.Loading
 
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(BundlesManager), nameof(BundlesManager.LoadBundleAsync));
+            // In 48982 the native callers inline LoadBundleAsync and call Run directly.
+            return AccessTools.DeclaredMethod(typeof(BundlesManager.BundleLoadOperation),
+                nameof(BundlesManager.BundleLoadOperation.Run),
+                new[] { typeof(BundlesManager), typeof(string), typeof(bool) });
         }
 
         [PatchPrefix]
-        private static void Prefix(BundlesManager __instance, string bundleName)
+        private static void Prefix(BundlesManager __0, string __1)
         {
+            string bundleName = __1;
             try
             {
                 if (!MapRegistry.TryGetBundleFile(bundleName, out var file))
                     return;
-                if (__instance._bundles.ContainsKey(bundleName))
+                var bundles = __0._bundles;
+                if (bundles.ContainsKey(bundleName))
                     return;
 
                 // a cached bundle the game has since unloaded compares equal to null
@@ -55,9 +60,9 @@ namespace mizmii.CustomMapLoader.Loading
                     Plugin.Verbose($"Loaded '{bundleName}' from the plugin folder in {(Time.realtimeSinceStartup - started) * 1000f:F0} ms");
                 }
 
-                // the reference starts with Counter = 1, matching a fresh download; when the game
-                // unloads it the AssetBundle is unloaded too, and the next raid loads it again
-                __instance._bundles[bundleName] = new BundlesManager.AssetBundleReference(bundle);
+                // Run increments the counter on cache hits, including this first request.
+                // The constructor starts at one, so reset it before handing over to the game.
+                bundles[bundleName] = new BundlesManager.AssetBundleReference(bundle) { Counter = 0 };
             }
             catch (Exception e)
             {

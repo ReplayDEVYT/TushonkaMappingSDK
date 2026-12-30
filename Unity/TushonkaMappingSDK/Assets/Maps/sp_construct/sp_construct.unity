@@ -3496,7 +3496,6 @@ GameObject:
   - component: {fileID: 44274920}
   - component: {fileID: 44274919}
   - component: {fileID: 44274918}
-  - component: {fileID: 44274922}
   - component: {fileID: 44274921}
   m_Layer: 0
   m_Name: Text (TMP)
@@ -3683,32 +3682,6 @@ MonoBehaviour:
       selection: 2147483647
       points: []
     color: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
---- !u!114 &44274922
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 44274917}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 46bc5ac24d7ec0348bb607bf4ed1f00d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  relativeFilePath: StreamingAssets/Acoustics/sp_construct/Text_(TMP)_18ca70.xrageo
-  FileEnabled: 1
-  IncludeChildMeshes: 1
-  Flags: 1
-  maxSimplifyError: 0.1
-  minDiffractionEdgeAngle: 1
-  minDiffractionEdgeLength: 0.01
-  flagLength: 1
-  lodSelection: 0
-  useColliders: 0
-  overrideExcludeTagsEnabled: 0
-  overrideExcludeTags: []
-  materialColors:
-  - {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
 --- !u!1 &44808419
 GameObject:
   m_ObjectHideFlags: 0

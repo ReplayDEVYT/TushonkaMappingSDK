@@ -334,9 +334,9 @@ namespace TarkovSDK.Editor
             model.transform.SetParent(leaf, true);
             model.transform.position += new Vector3(leaf.position.x - hingeX, -b.min.y, -b.center.z);
             SetBallistic(leaf.Find("HighPoly").gameObject);
-            door.OpenSound = _openSounds.ToArray();
-            door.ShutSound = _closeSounds.ToArray();
-            door.SqueakSound = _squeakSounds.ToArray();
+            if (_openSounds.Count != 0) door.OpenSound = _openSounds.ToArray();
+            if (_closeSounds.Count != 0) door.ShutSound = _closeSounds.ToArray();
+            if (_squeakSounds.Count != 0) door.SqueakSound = _squeakSounds.ToArray();
             if (!string.IsNullOrWhiteSpace(_keyId))
             {
                 door.KeyId = _keyId.Trim();
@@ -350,6 +350,7 @@ namespace TarkovSDK.Editor
             var lamp = TarkovLights.CreateLamp(null, _spot ? LightType.Spot : LightType.Point);
             var root = lamp.transform;
             Object.DestroyImmediate(root.Find("Bulb (replace with your model)").gameObject);
+            lamp._materialsWithEmission = new MaterialEmission[0];
             var model = Model(root, out var b);
 
             var light = lamp.Lights[0];

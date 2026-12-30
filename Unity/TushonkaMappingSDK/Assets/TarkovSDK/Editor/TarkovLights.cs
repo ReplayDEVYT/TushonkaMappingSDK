@@ -1,3 +1,8 @@
+using BaseLight = RenderStackStructure.Features.CustomLights.BaseLight;
+using AreaLight = RenderStackStructure.Features.CustomLights.AreaLight;
+using VolumetricLight = RenderStackStructure.VolumetricsStructure.VolumetricLight;
+using FlareType = RenderStackStructure.FlaresStructure.FlareType;
+using FlareLight = RenderStackStructure.FlaresStructure.FlareLight;
 using System.IO;
 using System.Linq;
 using EFT.Ballistics;
@@ -106,7 +111,7 @@ namespace TarkovSDK.Editor
             bulb.transform.localScale = Vector3.one * 0.15f;
             var renderer = bulb.GetComponent<MeshRenderer>();
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var material = TarkovSceneTools.DefaultSurfaceMaterial();
+            var material = BulbMaterial();
             if (material != null)
                 renderer.sharedMaterial = material;
             var ballistic = bulb.AddComponent<BallisticCollider>();
@@ -118,7 +123,9 @@ namespace TarkovSDK.Editor
             lamp.LampState = Turnable.EState.On;
             lamp.BallisticCollider = ballistic;
             lamp._animationCurve = new AnimationCurve();
-            lamp._materialsWithEmission = new MaterialEmission[0];
+            lamp._materialsWithEmission = material != null && material.HasProperty("_EmissionVisibility")
+                ? new[] { new MaterialEmission { Renderer = renderer, MaterialId = 0, _maxEmissionVisibility = 1f } }
+                : new MaterialEmission[0];
             lamp._legacyMaterialsWithEmission = new MaterialColor[0];
             lamp.OnObjects = new GameObject[0];
             lamp.OffObjects = new GameObject[0];
@@ -126,6 +133,24 @@ namespace TarkovSDK.Editor
             lamp.TurnOnClips = new AudioClip[0];
             // Id is assigned when the map is built
             return lamp;
+        }
+
+        // A separate material keeps the shared building surface non-emissive.
+        // Both ControlledLampGroup and LampController use _EmissionVisibility.
+        private static Material BulbMaterial()
+        {
+            const string path = "Assets/TarkovSDK/Materials/SDK_LampBulb.mat";
+            var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (existing != null) return existing;
+            var surface = TarkovSceneTools.DefaultSurfaceMaterial();
+            var shader = Shader.Find("Tarkov/p0/Reflective/Bumped Emissive Specular SMap");
+            if (surface == null || shader == null) return surface;
+            var material = new Material(surface) { name = "SDK_LampBulb", shader = shader };
+            material.SetColor("_EmissiveColor", Warm);
+            material.SetFloat("_EmissionPower", 1f);
+            material.SetFloat("_EmissionVisibility", 1f);
+            AssetDatabase.CreateAsset(material, path);
+            return material;
         }
 
         // a Unity Light with the CullingLightObject retail lights carry
@@ -158,7 +183,7 @@ namespace TarkovSDK.Editor
             culling.CullDistance = distance;
             culling._fadeStartDistance = distance * 0.8f;
             culling._fadeEndDistance = distance;
-            culling._fadeCurve = new AnimationCurve();
+            culling._fadeCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
             culling._useLightIntensityFromEditor = true;
             culling._maxLightIntensity = light.intensity;
             culling._cullShadowsByDistance = true;
@@ -180,6 +205,7 @@ namespace TarkovSDK.Editor
             var group = root.AddComponent<ControlledLampGroup>();
             group._sfxRootPosition = root.transform;
             group._soundRolloff = 20;
+            TarkovGameSounds.AssignLampGroupClips(group);
             FillLampGroup(group, root);
             return group;
         }
@@ -219,27 +245,27 @@ namespace TarkovSDK.Editor
             && (g._cullingLightObjects?.All(x => x == null) ?? true) && (g._cullingAdvancedLightObjects?.All(x => x == null) ?? true)
             && (g._multiFlareLights?.All(x => x == null) ?? true) && (g._volumetricLights?.All(x => x == null) ?? true);
 
-        // a switch beside the group: pressed (open) turns it on, pressed again (shut) off; the other way
-        // round for a group that starts on
+        // EFT only offers an action while a switch is shut. Let it return to
+        // rest after a press. Only the rising edge toggles the live group.
         public static Switch CreateLightSwitch(ControlledLampGroup group)
         {
             var sw = TarkovPrefabTools.CreateSwitch(null, null);
             sw.name = "LightSwitch_" + group.name;
             sw.transform.position = group.transform.position + Vector3.up * 1.2f;
             Undo.RegisterCreatedObjectUndo(sw.gameObject, "Create light switch");
-            bool startsOn = group._initialLightState;
-            AddLampHandler(sw.transform, TarkovTriggerWiringWindow.StateId(sw, EDoorState.Open), group, !startsOn);
-            AddLampHandler(sw.transform, TarkovTriggerWiringWindow.StateId(sw, EDoorState.Shut), group, startsOn);
+            sw.AutoTurnOff = true;
+            sw.AutoTurnOffSecondsDelay = 1;
+            AddLampHandler(sw.transform, TarkovTriggerWiringWindow.StateId(sw, EDoorState.Open), group);
             return sw;
         }
 
-        private static void AddLampHandler(Transform parent, string triggerId, ControlledLampGroup group, bool on)
+        private static void AddLampHandler(Transform parent, string triggerId, ControlledLampGroup group)
         {
-            var go = new GameObject(on ? "Lights On" : "Lights Off");
+            var go = new GameObject("Toggle Lights");
             go.transform.SetParent(parent, false);
             var handler = go.AddComponent<HandlerLamp>();
             handler._triggerId = triggerId;
-            handler._state = on;
+            handler._isToggleMode = true;
             handler._controlledLampGroups = new[] { group };
             handler._lampControllers = new LampController[0];
             handler._lampControllerIDs = new string[0];
@@ -314,7 +340,7 @@ namespace TarkovSDK.Editor
             flare._flares = new[]
             {
                 // Factory's ladder light: shrinks and fades towards 33 m
-                new MultiFlare.Flare
+                new RenderStackStructure.FlaresStructure.Flare
                 {
                     _scale = new Vector2(0.3f, 0.3f), _alpha = 0.25f, _color = Warm, _flareType = FlareType.Normal,
                     _minDist = 0.1f, _maxDist = 33f, _minScale = 1f, _maxScale = 0.01f, _minAlpha = 1f, _maxAlpha = 0.5f,
@@ -327,7 +353,7 @@ namespace TarkovSDK.Editor
         }
 
         public static FlareSceneSettings FindFlareSettings() =>
-            Object.FindObjectsOfType<FlareSceneSettings>(true).FirstOrDefault();
+            TarkovSceneObjects.All<FlareSceneSettings>(FindObjectsInactive.Include).FirstOrDefault();
 
         // the game's FlareSceneSettings (flare atlas and batch materials), as Factory's
         // TechnicalManagers/lightManager has it; the SDK ships its data in Lights/Flares (every retail

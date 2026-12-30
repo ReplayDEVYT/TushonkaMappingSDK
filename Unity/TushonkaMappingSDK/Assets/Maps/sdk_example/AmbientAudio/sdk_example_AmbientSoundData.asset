@@ -17,8 +17,29 @@ MonoBehaviour:
       _keys: []
       _values: []
   _dayTimeAmbientSeasonClips:
-    _keys: []
-    _values: []
+    _keys:
+    - Summer
+    - Autumn
+    - Winter
+    - Spring
+    - AutumnLate
+    - SpringEarly
+    - Storm
+    _values:
+    - DayAmbientClip: {fileID: 8300000, guid: b7c259d3a913091459d479af6cf85709, type: 3}
+      NightAmbientClip: {fileID: 0}
+    - DayAmbientClip: {fileID: 8300000, guid: b7c259d3a913091459d479af6cf85709, type: 3}
+      NightAmbientClip: {fileID: 0}
+    - DayAmbientClip: {fileID: 8300000, guid: b7c259d3a913091459d479af6cf85709, type: 3}
+      NightAmbientClip: {fileID: 0}
+    - DayAmbientClip: {fileID: 8300000, guid: b7c259d3a913091459d479af6cf85709, type: 3}
+      NightAmbientClip: {fileID: 0}
+    - DayAmbientClip: {fileID: 8300000, guid: b7c259d3a913091459d479af6cf85709, type: 3}
+      NightAmbientClip: {fileID: 0}
+    - DayAmbientClip: {fileID: 8300000, guid: b7c259d3a913091459d479af6cf85709, type: 3}
+      NightAmbientClip: {fileID: 0}
+    - DayAmbientClip: {fileID: 8300000, guid: b7c259d3a913091459d479af6cf85709, type: 3}
+      NightAmbientClip: {fileID: 0}
   _precipitationSoundStorageSo: {fileID: 4143489796179206768}
 --- !u!114 &4143489796179206768
 MonoBehaviour:

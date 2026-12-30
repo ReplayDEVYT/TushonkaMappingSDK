@@ -74,6 +74,7 @@ namespace TarkovSDK.Editor
         {
             // the last build's spawn templates go before anything collects the scene's components
             TarkovTriggeredSpawns.ClearTemplates(scene);
+            TarkovRenderStack.Prepare(scene, isActiveScene, report);
             var roots = scene.GetRootGameObjects();
 
             var locationScenes = All<LocationScene>(roots);
@@ -125,8 +126,15 @@ namespace TarkovSDK.Editor
                     TarkovLightingPreview.ApplyRetailReflection();
 
                 bool fullWeather = TarkovWeatherBuilder.Find(scene) != null;
+                bool nativeSky = TarkovRenderStack.Current(scene) != null;
                 foreach (var level in All<LevelSettings>(roots))
                 {
+                    if (nativeSky)
+                    {
+                        if (level.skybox != null)
+                            report.Errors.Add($"{scene.name}: remove the LevelSettings skybox. RenderStack supplies the sky.");
+                        continue;
+                    }
                     // the full weather system's TOD sky draws the sky dome; a skybox would paint over it and the clouds
                     if (fullWeather)
                     {
@@ -180,19 +188,11 @@ namespace TarkovSDK.Editor
                     roots = scene.GetRootGameObjects();
                 }
 
-                // BSG shaders get ambient light only from a time of day system feeding AmbientLight;
-                // without one the map is black
+                // Existing legacy scenes still use the old components until migrated.
                 bool simple = TarkovLightingRig.Find(scene) != null, full = TarkovWeatherBuilder.Find(scene) != null;
                 if (simple && full)
                     report.Warnings.Add($"{scene.name}: has both the simple time of day rig and the full weather system; remove one " +
                                         "(Tarkov SDK > Generation > Time > Time of Day / Weather...)");
-                if (!simple && !full)
-                {
-                    TarkovLightingRig.Create(scene);
-                    report.Warnings.Add($"{scene.name}: had no time of day system, the simple one was added under 'Weather' " +
-                                        "(Tarkov SDK > Generation > Time > Time of Day / Weather... for the full weather system)");
-                    roots = scene.GetRootGameObjects();
-                }
                 if (full)
                     foreach (var components in TarkovWeatherBuilder.Find(scene).GetComponentsInChildren<TOD_Components>(true))
                         if (components.Light == null)
@@ -204,11 +204,11 @@ namespace TarkovSDK.Editor
                                                 "it is part of the weather system, don't delete it");
                         }
                 if (full)
-                    foreach (var clouds in TarkovWeatherBuilder.Find(scene).GetComponentsInChildren<EFT.Rendering.Clouds.CloudController>(true))
+            foreach (var clouds in TarkovWeatherBuilder.Find(scene).GetComponentsInChildren<global::CloudController>(true))
                         if (clouds._settings == null || clouds._settings.LayerA == null || clouds._settings.LayerA.CloudTexture == null)
                             // a weather system built before 1.9.2 lost its assets when another one was built
-                            report.Warnings.Add($"{scene.name}: the weather's clouds ('{clouds.name}') have no cloud layer or texture, so the raid has no clouds; " +
-                                                "rebuild the full weather system (Tarkov SDK > Generation > Time > Time of Day / Weather...)");
+                            report.Warnings.Add($"{scene.name}: the weather's clouds ('{clouds.name}') have no cloud layer or texture. " +
+                                                "Check the legacy rig or migrate it in Generation > Time > Time of Day / Weather.");
                 var ambientSystem = TarkovAmbientAudioSystem.Find(scene);
                 if (ambientSystem != null)
                 {
@@ -339,6 +339,8 @@ namespace TarkovSDK.Editor
                     if (container.GetComponent<Collider>() is BoxCollider box && TarkovPrefabTools.EncloseHighPoly(box))
                         EditorUtility.SetDirty(box);
                 }
+                if (wio is Door generatedDoor)
+                    TarkovPrefabTools.RepairGeneratedHandle(generatedDoor);
                 // switches made before the SDK set this curve have an empty one, and the game throws on it
                 if (wio is Switch sw && (sw.CustomProgressCurve == null || sw.CustomProgressCurve.length == 0))
                 {
@@ -461,7 +463,7 @@ namespace TarkovSDK.Editor
                     report.Warnings.Add($"{scene.name}/{sound.name}: a sound has Pitch 0, which the game plays silent; use 1");
 
             // lens flares draw only through a FlareSceneSettings, in any scene of the map
-            if (All<MultiFlare.FlareLight>(roots).Count > 0 && UnityEngine.Object.FindObjectsOfType<MultiFlare.FlareSceneSettings>(true).Length == 0)
+            if (All<RenderStackStructure.FlaresStructure.FlareLight>(roots).Count > 0 && TarkovSceneObjects.All<MultiFlare.FlareSceneSettings>(FindObjectsInactive.Include).Length == 0)
                 report.Warnings.Add($"{scene.name}: has lens flares but no flare settings, so they don't show (Tarkov SDK > Generation > Misc > Lens Flare Settings)");
         }
 

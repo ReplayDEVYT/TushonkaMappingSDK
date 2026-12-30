@@ -8,7 +8,7 @@ namespace TarkovSDK.Editor
     // to the game's. Layer indices and nav agent type ids are baked into scenes and navmesh data, so
     // a mismatch silently breaks collisions, bullets and bot pathing in game.
     //
-    // Values were read from EscapeFromTarkov_Data/globalgamemanagers (SPT 4.1.6, Unity 2022.3.43f1).
+    // Values were read from EscapeFromTarkov_Data/globalgamemanagers (SPT 5.0.1, Unity 6000.5.7f1).
     [InitializeOnLoad]
     public static class TarkovProjectSettings
     {
@@ -16,7 +16,8 @@ namespace TarkovSDK.Editor
         {
             "piercesHeavy", "piercesAll", "piercesLight", "piercesMedium", "ObjectToSlide", "SpawnPoint", "AimPoint",
             "lootSpawnPoint", "CoverPoint", "patrolPoint", "DecalIgnore", "CullingTriggerExclude", "OpticCamera", "GPUI",
-            "ForClientOnly", "DynamicCollider", "NotEmpty", "Vehicle", "SmokeGrenade", "PortalsCollection",
+            "ForClientOnly", "DynamicCollider", "NotEmpty", "Vehicle", "SmokeGrenade",
+            "Monobrush", "AdditionalCamera", "PortalsCollection",
         };
 
         public static readonly string[] Layers =
@@ -39,7 +40,7 @@ namespace TarkovSDK.Editor
 
         private static readonly (string Name, float Cost)[] NavAreas =
         {
-            ("Walkable", 1f), ("Not Walkable", 1f), ("Jump", 2f), ("Sitdown", 1f), ("Danger", 2f),
+            ("Walkable", 1f), ("Not Walkable", 1f), ("Jump", 2f), ("Sitdown", 1f), ("Danger", 2f), ("Terrain", 1f),
         };
 
         // bots path with agent type 0 ("Humanoid"); the others exist so ids line up with the game

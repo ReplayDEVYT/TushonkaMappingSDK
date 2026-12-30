@@ -17,10 +17,26 @@ namespace TarkovSDK.Editor
         [MenuItem("Tarkov SDK/Generation/Essential/Map Skeleton In Active Scene", priority = 100)]
         private static void CreateSkeletonMenu()
         {
-            if (Object.FindObjectOfType<LocationScene>() != null &&
+            if (TarkovSceneObjects.First<LocationScene>() != null &&
                 !EditorUtility.DisplayDialog("Tarkov SDK", "This scene already has a LocationScene. Add the skeleton anyway?", "Add", "Cancel"))
                 return;
-            CreateSkeleton();
+            var scene = EditorSceneManager.GetActiveScene();
+            var profile = TarkovRenderStack.Current(scene);
+            if (profile == null)
+            {
+                int choice = EditorUtility.DisplayDialogComplex("RenderStack", "Choose the lighting profile for the map.",
+                    "Outdoor (Dynamic Sky)", "Cancel", "Factory Day");
+                if (choice == 1) return;
+                profile = choice == 2 ? TarkovRenderStack.FactoryDay : TarkovRenderStack.DynamicSky;
+            }
+            try
+            {
+                CreateSkeleton(profile);
+            }
+            catch (System.InvalidOperationException ex)
+            {
+                EditorUtility.DisplayDialog("RenderStack", ex.Message, "OK");
+            }
         }
 
         [MenuItem("Tarkov SDK/Generation/Essential/Bake NavMesh", priority = 101)]
@@ -63,7 +79,10 @@ namespace TarkovSDK.Editor
         public static bool UseHumanoidAgent()
         {
             var agent = UnityEngine.AI.NavMesh.GetSettingsByID(0);
+            // The runtime builder does not expose the active scene bake settings.
+#pragma warning disable CS0618
             var so = new SerializedObject(UnityEditor.AI.NavMeshBuilder.navMeshSettingsObject);
+#pragma warning restore CS0618
             bool changed = false;
             void Set(string name, float value)
             {
@@ -87,9 +106,13 @@ namespace TarkovSDK.Editor
             return changed;
         }
 
-        public static void CreateSkeleton()
+        public static void CreateSkeleton() => CreateSkeleton(null);
+
+        public static void CreateSkeleton(string profile)
         {
             var scene = EditorSceneManager.GetActiveScene();
+            profile ??= TarkovRenderStack.Current(scene) ?? TarkovRenderStack.DynamicSky;
+            TarkovRenderStack.Select(scene, profile);
 
             var location = new GameObject("LocationScene");
             location.AddComponent<LocationScene>();
@@ -110,7 +133,7 @@ namespace TarkovSDK.Editor
             settings.NightVisionEquatorColor = settings.EquatorColor;
             settings.NightVisionGroundColor = settings.GroundColor;
             settings.NightVisionAmbientIntensity = 0.6f;
-            settings.skybox = TarkovLightingRig.DefaultSkybox();
+            settings.skybox = null;
             settings.RainBounds = new Bounds(Vector3.zero, new Vector3(220f, 100f, 220f));
             // the camera's GlobalFog always applies these; an unset fogMode (0) fogs everything black
             settings.fog = true;
@@ -124,10 +147,6 @@ namespace TarkovSDK.Editor
             var environment = new GameObject("EnvironmentManager");
             environment.AddComponent<EFT.EnvironmentEffect.EnvironmentManager>();
             Undo.RegisterCreatedObjectUndo(environment, "Tarkov map skeleton");
-
-            // sun and ambient; without it BSG-shaded surfaces render black
-            if (TarkovLightingRig.Find(scene) == null)
-                Undo.RegisterCreatedObjectUndo(TarkovLightingRig.Create(scene), "Tarkov map skeleton");
 
             var surface = DefaultSurfaceMaterial();
             var geometry = new GameObject("Geometry");
@@ -168,7 +187,10 @@ namespace TarkovSDK.Editor
             var zones = new GameObject("BotZones");
             var zone = CreateBotZone(zones.transform, "ZoneMain", Vector3.zero);
             CreateSpawnPoint(zone.transform, "Spawn_PMC_1", new Vector3(-20f, 0f, -20f), pmc: true);
-            CreateSpawnPoint(zone.transform, "Spawn_Bot_1", new Vector3(20f, 0f, 20f), pmc: false);
+            // The starter zone has a single AI marker. Allow boss queries there
+            // without implicitly changing any extra markers an author adds.
+            var sharedSpawn = CreateSpawnPoint(zone.transform, "Spawn_Bot_1", new Vector3(20f, 0f, 20f), pmc: false);
+            sharedSpawn._spawnPoint.Categories |= ESpawnCategoryMask.Boss;
             var way = CreatePatrolWay(zone.transform, "PatrolWay_Main", Vector3.zero);
             CreatePatrolPoint(way.transform, new Vector3(-15f, 0f, 15f));
             CreatePatrolPoint(way.transform, new Vector3(15f, 0f, 15f));
@@ -531,7 +553,7 @@ namespace TarkovSDK.Editor
 
             int id = 1;
             var used = new System.Collections.Generic.HashSet<int>();
-            foreach (var other in Object.FindObjectsOfType<TransitPoint>(true))
+            foreach (var other in TarkovSceneObjects.All<TransitPoint>(FindObjectsInactive.Include))
                 if (other.parameters != null)
                     used.Add(other.parameters.id);
             while (used.Contains(id))

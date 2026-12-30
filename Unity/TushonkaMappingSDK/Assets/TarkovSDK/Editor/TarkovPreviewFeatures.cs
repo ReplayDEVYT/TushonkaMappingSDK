@@ -91,9 +91,9 @@ namespace TarkovSDK.Editor
 
         public static void LightAll()
         {
-            foreach (var trigger in Object.FindObjectsOfType<FlameDamageTrigger>())
+            foreach (var trigger in TarkovSceneObjects.All<FlameDamageTrigger>())
                 TarkovPreview.Get<FireSim>(RootOf(trigger));
-            foreach (var flicker in Object.FindObjectsOfType<FlickeringLights>())
+            foreach (var flicker in TarkovSceneObjects.All<FlickeringLights>())
                 TarkovPreview.Get<FireSim>(RootOf(flicker));
         }
     }
@@ -138,7 +138,7 @@ namespace TarkovSDK.Editor
         {
             // objects the blast just hid are out of the way
             Physics.SyncTransforms();
-            foreach (var trigger in Object.FindObjectsOfType<TriggerBallistic>())
+            foreach (var trigger in TarkovSceneObjects.All<TriggerBallistic>())
                 if (trigger._targetCollider != null && !string.IsNullOrEmpty(trigger._triggerId))
                     TarkovPreview.Get<ShootableSim>(trigger).OnExplosion(position, maxDist);
         }
@@ -540,16 +540,16 @@ namespace TarkovSDK.Editor
     {
         public static void OnTrigger(string triggerId)
         {
-            foreach (var bots in Object.FindObjectsOfType<TarkovSpawnBots>(true))
+            foreach (var bots in TarkovSceneObjects.All<TarkovSpawnBots>(FindObjectsInactive.Include))
                 if (bots.TriggerId == triggerId)
                     Debug.Log($"[Tarkov SDK] Preview: {bots.name} would spawn {bots.Count} {bots.BotRole} bot(s) here (host only)");
-            foreach (var loot in Object.FindObjectsOfType<TarkovSpawnLoot>(true))
+            foreach (var loot in TarkovSceneObjects.All<TarkovSpawnLoot>(FindObjectsInactive.Include))
                 if (loot.TriggerId == triggerId)
                     Debug.Log($"[Tarkov SDK] Preview: {loot.name} would drop its loot here (host only)");
-            foreach (var zone in Object.FindObjectsOfType<TarkovMortarZone>(true))
+            foreach (var zone in TarkovSceneObjects.All<TarkovMortarZone>(FindObjectsInactive.Include))
                 if (zone.TriggerId == triggerId)
                     Debug.Log($"[Tarkov SDK] Preview: mortar zone {zone.name} would be shelled (host only)");
-            foreach (var spawn in Object.FindObjectsOfType<TarkovSpawnPrefab>(true))
+            foreach (var spawn in TarkovSceneObjects.All<TarkovSpawnPrefab>(FindObjectsInactive.Include))
             {
                 if (spawn.TriggerId != triggerId || spawn.Prefab == null)
                     continue;

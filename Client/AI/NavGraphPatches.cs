@@ -2,7 +2,7 @@ using System;
 using System.Reflection;
 using HarmonyLib;
 using mizmii.CustomMapLoader.Loading;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace mizmii.CustomMapLoader.AI
 {
@@ -21,6 +21,9 @@ namespace mizmii.CustomMapLoader.AI
         {
             if (!MapRegistry.IsCustomMapActive())
                 return true;
+            Plugin.LogSource.LogInfo($"AI RestoreData entered for {__instance.name}: {__instance.Points?.Count ?? 0} covers, " +
+                                     $"{__instance.AICorePointsHolder?.CorePoints?.Count ?? 0} cores before restore.");
+            BotZoneInitPatch.RestoreAll();
             NavGraphBuilder.EnsureDoorsHolder();
             if (!Plugin.GenerateAiData.Value)
                 return true;
@@ -41,13 +44,13 @@ namespace mizmii.CustomMapLoader.AI
         }
     }
 
-    // CachePoints pre-warms a cache on top of RestoreData's output. On a custom map a failure here
-    // only costs a cold cache, so don't let it abort raid loading.
+    // The SPT 5 IL2CPP player inlines AICoversData.CachePoints at its call sites.
+    // Intercept the actual warm-up call and leave stock maps' exceptions untouched.
     internal class CachePointsPatch : ModulePatch
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(AICoversData), nameof(AICoversData.CachePoints));
+            return AccessTools.Method(typeof(AICoversDataCache), nameof(AICoversDataCache.PreCache), new[] { typeof(int) });
         }
 
         [PatchFinalizer]
@@ -55,7 +58,7 @@ namespace mizmii.CustomMapLoader.AI
         {
             if (__exception == null || !MapRegistry.IsCustomMapActive())
                 return __exception;
-            Plugin.LogSource.LogWarning($"AICoversData.CachePoints failed on a custom map, continuing with a cold cache: {__exception.Message}");
+            Plugin.LogSource.LogWarning($"AICoversDataCache.PreCache failed on a custom map, continuing with a cold cache: {__exception.Message}");
             return null;
         }
     }

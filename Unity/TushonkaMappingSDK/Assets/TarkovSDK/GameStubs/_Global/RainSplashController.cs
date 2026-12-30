@@ -6,8 +6,10 @@
 
 public class RainSplashController : global::UnityEngine.MonoBehaviour
 {
-    [global::UnityEngine.SerializeField]
+#if UNITY_EDITOR
+    [global::TarkovSDK.LegacyAuthoringField, global::UnityEngine.HideInInspector]
     public global::DepthPhotograper _depthPhoto;
+#endif
     [global::UnityEngine.SerializeField]
     public global::UnityEngine.ParticleSystem _splashes;
     [global::UnityEngine.SerializeField]

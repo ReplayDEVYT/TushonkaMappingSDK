@@ -280,7 +280,7 @@ namespace TarkovSDK.Editor
                             EditorApplication.delayCall += () =>
                             {
                                 SetSurface(l, s);
-                                foreach (var t in UnityEngine.Object.FindObjectsOfType<Terrain>(true).Where(t => t.terrainData != null && t.terrainData.terrainLayers.Contains(l)))
+                                foreach (var t in TarkovSceneObjects.All<Terrain>(FindObjectsInactive.Include).Where(t => t.terrainData != null && t.terrainData.terrainLayers.Contains(l)))
                                     if (t.GetComponent<TerrainBallistic>() != null)
                                         Sync(t);
                             };
@@ -303,7 +303,7 @@ namespace TarkovSDK.Editor
         {
             EditorGUILayout.HelpBox("Each terrain layer is a surface for bullets (penetration, ricochet, impact effects) and footsteps. " +
                                     "Paint layers with the Terrain's Paint Texture tool (or Terrain Tools' brushes); whatever layer is strongest at a spot is its surface.", MessageType.None);
-            var terrains = FindObjectsOfType<Terrain>(true).Where(t => !t.CompareTag("EditorOnly")).ToList();
+            var terrains = TarkovSceneObjects.All<Terrain>(FindObjectsInactive.Include).Where(t => !t.CompareTag("EditorOnly")).ToList();
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("New Terrain"))

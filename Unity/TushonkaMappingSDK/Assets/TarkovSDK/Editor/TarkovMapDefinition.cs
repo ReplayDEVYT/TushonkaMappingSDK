@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 
@@ -31,7 +32,21 @@ namespace TarkovSDK.Editor
         [Tooltip("Copy the build into the CustomMapLoader mod of an SPT install after a successful build.")]
         public bool DeployToGame;
 
-        [Tooltip("SPT install root, the folder containing EscapeFromTarkov.exe.")]
-        public string SptRoot = "C:/spt41";
+        [Tooltip("SPT install root containing EscapeFromTarkov.exe and SPT_Runtime.")]
+        public string SptRoot = "";
+
+        // Keep stored map definitions portable across installs. Client and server
+        // paths are different, and a server-only checkout may point at the runtime.
+        internal static string ResolveServerRoot(string sptRoot)
+        {
+            var root = sptRoot ?? "";
+            var runtime = Path.Combine(root, "SPT_Runtime");
+            if (Directory.Exists(Path.Combine(runtime, "SPT_Data", "database")))
+                return runtime;
+            if (Directory.Exists(Path.Combine(root, "SPT_Data", "database")))
+                return root;
+            var legacy = Path.Combine(root, "SPT");
+            return Directory.Exists(Path.Combine(legacy, "SPT_Data", "database")) ? legacy : runtime;
+        }
     }
 }

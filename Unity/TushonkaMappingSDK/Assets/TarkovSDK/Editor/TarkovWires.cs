@@ -20,7 +20,7 @@ namespace TarkovSDK.Editor
     {
         private const string Menu = "GameObject/Tarkov SDK/Environment/";
         private static double _next;
-        private static readonly Dictionary<int, int> Hashes = new Dictionary<int, int>();
+        private static readonly Dictionary<EntityId, int> Hashes = new Dictionary<EntityId, int>();
 
         static TarkovWires()
         {
@@ -33,10 +33,10 @@ namespace TarkovSDK.Editor
                 foreach (var wire in Selection.transforms.Select(t => t.GetComponentInParent<TarkovWire>()).Where(w => w != null).Distinct())
                 {
                     int hash = Hash(wire);
-                    if (Hashes.TryGetValue(wire.GetInstanceID(), out var old) && old == hash)
+                    if (Hashes.TryGetValue(wire.GetEntityId(), out var old) && old == hash)
                         continue;
-                    bool known = Hashes.ContainsKey(wire.GetInstanceID());
-                    Hashes[wire.GetInstanceID()] = hash;
+                    bool known = Hashes.ContainsKey(wire.GetEntityId());
+                    Hashes[wire.GetEntityId()] = hash;
                     if (known || !HasSway(wire))
                         Rebuild(wire);
                 }
@@ -169,7 +169,7 @@ namespace TarkovSDK.Editor
             if (wire.Poles && points.Count > 0)
                 BuildPoles(wire, root, points, spans);
             EditorUtility.SetDirty(root.gameObject);
-            Hashes[wire.GetInstanceID()] = Hash(wire);
+            Hashes[wire.GetEntityId()] = Hash(wire);
         }
 
         // the game's swaying wire shader (p0/Bumped Specular Wires Wind, always loaded); the SDK's own wire material is
@@ -245,6 +245,7 @@ namespace TarkovSDK.Editor
                 TarkovGeneratedAssets.EnsureFolder(folder);
                 path = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{root.name}.asset");
             }
+            built.name = System.IO.Path.GetFileNameWithoutExtension(path);
             return TarkovGeneratedAssets.SaveMesh(path, built);
         }
 
@@ -468,7 +469,7 @@ namespace TarkovSDK.Editor
 
             EditorGUILayout.Space(10f);
             EditorGUILayout.LabelField("Wire lines in the open scenes", EditorStyles.boldLabel);
-            var wires = FindObjectsOfType<TarkovWire>(true);
+            var wires = TarkovSceneObjects.All<TarkovWire>(FindObjectsInactive.Include);
             if (wires.Length == 0)
                 EditorGUILayout.LabelField("None yet.", EditorStyles.miniLabel);
             foreach (var wire in wires)
@@ -483,7 +484,7 @@ namespace TarkovSDK.Editor
             if (wires.Length > 0 && GUILayout.Button("Rebuild All"))
                 EditorApplication.delayCall += () =>
                 {
-                    foreach (var wire in FindObjectsOfType<TarkovWire>(true))
+                    foreach (var wire in TarkovSceneObjects.All<TarkovWire>(FindObjectsInactive.Include))
                         TarkovWires.Rebuild(wire);
                 };
             EditorGUILayout.EndScrollView();

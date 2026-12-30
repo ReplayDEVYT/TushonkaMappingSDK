@@ -13,12 +13,13 @@ namespace TarkovSDK.Editor
     public class TarkovNewMapWindow : EditorWindow
     {
         private string _mapId = "sdk_example";
+        private string _profile = TarkovRenderStack.DynamicSky;
 
         [MenuItem("Tarkov SDK/Map Settings/New Map...", priority = 140)]
         private static void Open()
         {
             var window = GetWindow<TarkovNewMapWindow>(true, "New Tarkov Map");
-            window.minSize = window.maxSize = new Vector2(400f, 160f);
+            window.minSize = new Vector2(440f, 255f);
         }
 
         private void OnGUI()
@@ -28,6 +29,7 @@ namespace TarkovSDK.Editor
                                     "claymore, a fire barrel, an explosive barrel a world event sets off, a container group, a mounted gun, wires on poles, " +
                                     "airdrop points, a BTR route, a triggered mortar strike, spatial audio rooms, the ambient audio system and a baked navmesh.", MessageType.None);
             _mapId = EditorGUILayout.TextField("Map Id", _mapId).Trim().ToLowerInvariant();
+            _profile = TarkovRenderStack.Popup(_profile);
             bool valid = Regex.IsMatch(_mapId, "^[a-z0-9_]+$");
             if (!valid)
                 EditorGUILayout.HelpBox("Lowercase letters, digits and underscores only.", MessageType.Warning);
@@ -35,8 +37,9 @@ namespace TarkovSDK.Editor
                 if (GUILayout.Button("Create"))
                 {
                     var id = _mapId;
+                var profile = _profile;
                     Close();
-                    EditorApplication.delayCall += () => Create(id);
+                EditorApplication.delayCall += () => CreateWithProfile(id, profile);
                 }
         }
 
@@ -132,7 +135,7 @@ namespace TarkovSDK.Editor
             shaft.range = 4f;
             shaft.spotAngle = 60f;
 
-            foreach (var door in Object.FindObjectsOfType<EFT.Interactive.Door>())
+            foreach (var door in TarkovSceneObjects.All<EFT.Interactive.Door>())
                 if (door.gameObject.scene == scene)
                     TarkovBreachableDoors.MakeBreachable(door, 6, true);
 
@@ -178,7 +181,9 @@ namespace TarkovSDK.Editor
             Undo.RegisterCreatedObjectUndo(bots.gameObject, "Example bot spawn");
         }
 
-        private static void Create(string mapId)
+        private static void Create(string mapId) => CreateWithProfile(mapId, TarkovRenderStack.DynamicSky);
+
+        private static void CreateWithProfile(string mapId, string profile)
         {
             var folder = $"Assets/Maps/{mapId}";
             var scenePath = $"{folder}/{mapId}.unity";
@@ -193,7 +198,7 @@ namespace TarkovSDK.Editor
 
             Directory.CreateDirectory(folder);
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            TarkovSceneTools.CreateSkeleton();
+            TarkovSceneTools.CreateSkeleton(profile);
             EditorSceneManager.SaveScene(scene, scenePath);
             // these keep their data next to the scene, so they come once it has a path
             TarkovAmbientAudioSystem.Create(scene);
@@ -232,7 +237,7 @@ namespace TarkovSDK.Editor
             EditorGUIUtility.PingObject(definition);
             Debug.Log($"[Tarkov SDK] Created map '{mapId}' in {folder}. Select {definitionPath} and press Build Map. " +
                       "Add ambience clips in Tarkov SDK > Generation > Ambience > Ambient Sounds..., pick the indoor and bunker room tones in " +
-                      "Generation > Audio > Spatial Audio..., and simple or full weather in Generation > Time > Time of Day / Weather....");
+                      "Generation > Audio > Spatial Audio..., and choose a RenderStack profile in Generation > Time > Time of Day / Weather.");
         }
     }
 }

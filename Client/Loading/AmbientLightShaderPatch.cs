@@ -1,6 +1,6 @@
 using System.Reflection;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 using UnityEngine;
 
 namespace mizmii.CustomMapLoader.Loading
@@ -22,7 +22,7 @@ namespace mizmii.CustomMapLoader.Loading
         [PatchPrefix]
         private static bool Prefix(AmbientLight __instance)
         {
-            if (__instance.ScreenAmbientShader != null)
+            if (__instance.ScreenAmbientShader != null || !MapRegistry.IsCustomScene(__instance.gameObject.scene))
                 return true;
 
             // explicit comparisons, not ??: Unity's overloaded == also catches destroyed/missing references

@@ -1,0 +1,19 @@
+{
+  "Pack": "debugmappack",
+  "TimeSelection": true,
+  "Icon": "icon_7088c55e.png",
+  "Preview": "preview_4d1ac554.png",
+  "Banners": [
+    {
+      "Image": "banner_4d1ac554.png",
+      "Name": "Construct",
+      "Description": "that one gmod map"
+    },
+    {
+      "Image": "banner_da045d02.png",
+      "Name": "FUN FACT",
+      "Description": "this map icon is actually from an old version of EFT!"
+    }
+  ],
+  "Connections": []
+}

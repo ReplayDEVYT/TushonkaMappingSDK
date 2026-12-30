@@ -109,8 +109,16 @@ namespace TarkovSDK.Editor
         private static void WriteSpawnPoint(JsonWriter w, SpawnPointMarker marker)
         {
             var sp = marker._spawnPoint;
-            var sphere = marker.GetComponent<SphereCollider>();
-            float radius = sphere != null ? sphere.radius * MaxAbs(marker.transform.lossyScale) : 20f;
+            var collider = marker._collider != null ? marker._collider : marker.GetComponent<Collider>();
+            var box = collider as BoxCollider;
+            var sphere = collider as SphereCollider;
+            var scale = collider != null ? collider.transform.lossyScale : Vector3.one;
+            var center = box != null ? box.center : sphere != null ? sphere.center : Vector3.zero;
+            if (box != null || sphere != null)
+            {
+                var heading = Quaternion.Euler(0, marker.transform.eulerAngles.y, 0);
+                center = Quaternion.Inverse(heading) * (collider.transform.TransformPoint(center) - sp.Position);
+            }
 
             w.BeginObject();
             w.Property("BotZoneName", sp.BotZone != null ? sp.BotZone.name : "");
@@ -118,12 +126,19 @@ namespace TarkovSDK.Editor
             WriteFlags(w, (int)sp.Categories, typeof(ESpawnCategoryMask), "All");
             w.Name("ColliderParams");
             w.BeginObject();
-            w.Property("_parent", "SpawnSphereParams");
+            // The server recreates a marker at Position and Rotation without the scene's scale.
+            w.Property("_parent", box != null ? "SpawnBoxParams" : "SpawnSphereParams");
             w.Name("_props");
             w.BeginObject();
             w.Name("Center");
-            WriteVector(w, Vector3.zero);
-            w.Property("Radius", radius);
+            WriteVector(w, center);
+            if (box != null)
+            {
+                w.Name("Size");
+                WriteVector(w, Vector3.Scale(box.size, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z))));
+            }
+            else
+                w.Property("Radius", sphere != null ? sphere.radius * MaxAbs(scale) : 20f);
             w.EndObject();
             w.EndObject();
             w.Property("CorePointId", sp.CorePointId);

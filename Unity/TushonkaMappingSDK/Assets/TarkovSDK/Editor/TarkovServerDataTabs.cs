@@ -173,7 +173,7 @@ namespace TarkovSDK.Editor
 
         private void DrawSpawns()
         {
-            var markers = UnityEngine.Object.FindObjectsOfType<SpawnPointMarker>(true).OrderBy(m => m.name).ToList();
+            var markers = TarkovSceneObjects.All<SpawnPointMarker>(FindObjectsInactive.Include).OrderBy(m => m.name).ToList();
             int pmc = markers.Count(m => m._spawnPoint != null && (m._spawnPoint.Sides & EPlayerSideMask.Pmc) != 0 && (m._spawnPoint.Categories & ESpawnCategoryMask.Player) != 0);
             int bots = markers.Count(m => m._spawnPoint != null && (m._spawnPoint.Categories & ESpawnCategoryMask.Bot) != 0);
             EditorGUILayout.LabelField($"Spawn points in the open scenes: {markers.Count} ({pmc} player, {bots} bot)", EditorStyles.boldLabel);
@@ -212,7 +212,7 @@ namespace TarkovSDK.Editor
         {
             var zone = Selection.activeGameObject != null ? Selection.activeGameObject.GetComponentInParent<BotZone>() : null;
             if (zone == null)
-                zone = UnityEngine.Object.FindObjectOfType<BotZone>();
+                zone = TarkovSceneObjects.First<BotZone>();
             var marker = TarkovSceneTools.CreateSpawnPoint(zone != null ? zone.transform : null, player ? "Spawn_PMC" : "Spawn_Bot", Vector3.zero, player);
             if (SceneView.lastActiveSceneView != null)
                 marker.transform.position = SceneView.lastActiveSceneView.pivot;
@@ -224,7 +224,7 @@ namespace TarkovSDK.Editor
 
         private void DrawLoot()
         {
-            var spawns = UnityEngine.Object.FindObjectsOfType<TarkovLootSpawn>(true).OrderBy(s => s.name).ToList();
+            var spawns = TarkovSceneObjects.All<TarkovLootSpawn>(FindObjectsInactive.Include).OrderBy(s => s.name).ToList();
             float expected = spawns.Where(s => !s.AlwaysSpawn && s.Items.Count > 0).Sum(s => s.Probability);
             int always = spawns.Count(s => s.AlwaysSpawn && s.Items.Count > 0);
             EditorGUILayout.LabelField($"Loot spawns in the open scenes: {spawns.Count}", EditorStyles.boldLabel);
@@ -315,7 +315,7 @@ namespace TarkovSDK.Editor
         }
 
         private static List<string> SceneZones() =>
-            UnityEngine.Object.FindObjectsOfType<BotZone>(true).Select(z => z.name).Distinct().OrderBy(n => n).ToList();
+            TarkovSceneObjects.All<BotZone>(FindObjectsInactive.Include).Select(z => z.name).Distinct().OrderBy(n => n).ToList();
 
         private static string Short(string zones)
         {

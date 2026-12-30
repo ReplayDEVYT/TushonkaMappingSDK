@@ -31,8 +31,7 @@ Time of Day/Sun
 Custom/Particles-AdditiveVertLit
 Custom/RainDrops
 Custom/SnowFlakes
-EFT/Snow Sparkling
-EFT/SnowCopyNormalAndAlphaMask
+# Legacy snow-only shaders are absent in the 5.0.1 shader bundles.
 Hidden/AmbientHighlihgt
 Rain/LiquidDrop
 

@@ -1150,9 +1150,9 @@ namespace TarkovSDK.Editor
             v.AddRange(new[] { a - n, b - n, c - n, a + n, b + n, c + n });
             void Tri(int p, int q, int r) { t.Add(i + p); t.Add(i + q); t.Add(i + r); }
             void Quad(int p, int q, int r, int s) { Tri(p, q, r); Tri(p, r, s); }
-            // both caps and the two sloping sides and the bottom, wound both ways so it shows from either side
+            // Two caps and three sides. Each gable collider consumes eight triangles.
             Tri(0, 1, 2); Tri(3, 5, 4);
-            Quad(0, 2, 5, 3); Quad(1, 4, 5, 2);
+            Quad(0, 2, 5, 3); Quad(1, 4, 5, 2); Quad(0, 3, 4, 1);
         }
 
         // ------------------------------------------------------------ meshes

@@ -29,4 +29,6 @@ public class SnowFlakes : global::UnityEngine.MonoBehaviour
     public global::UnityEngine.Material Far;
     public global::UnityEngine.ComputeBuffer _lightsPropertiesComputeBuffer;
     public float Intensity;
+    public float MinIntensity;
+    public int Layers = 1;
 }

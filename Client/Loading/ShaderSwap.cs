@@ -40,9 +40,12 @@ namespace mizmii.CustomMapLoader.Loading
                 Plugin.LogSource.LogError($"Shader swap failed for scene {scene.name}: {e}");
             }
             // the full weather system ships inactive and is woken only once its shaders are the game's
-            WeatherActivation.Activate(scene);
-            // after the weather has had its chance to wake its WindController
-            WindFallback.Apply();
+            // A second sky and a second weather clock conflict with RenderStack.
+            if (!LegacyRenderStack.Prepare(scene))
+            {
+                WeatherActivation.Activate(scene);
+                WindFallback.Apply();
+            }
             WeatherActivation.ActivateFlares(scene);
             AmbientAudio.Setup(scene);
             GraphicsModsCompat.PrepareScene(scene);

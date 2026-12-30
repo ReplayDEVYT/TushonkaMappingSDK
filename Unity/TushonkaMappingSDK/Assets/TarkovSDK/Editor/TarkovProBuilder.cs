@@ -37,7 +37,7 @@ namespace TarkovSDK.Editor
             if (!Available)
             {
                 if (EditorUtility.DisplayDialog("ProBuilder", "ProBuilder isn't installed. Install it now?", "Install", "Cancel"))
-                    TarkovPackages.Install(TarkovPackages.ProBuilder, "5.2.4", "ProBuilder", false);
+                    TarkovPackages.Install(TarkovPackages.ProBuilder, "6.1.4", "ProBuilder", false);
                 return;
             }
             SetUp();
@@ -118,7 +118,7 @@ namespace TarkovSDK.Editor
             if (replacement == null)
                 return 0;
             int count = 0;
-            foreach (var renderer in UnityEngine.Object.FindObjectsOfType<Renderer>(true))
+            foreach (var renderer in TarkovSceneObjects.All<Renderer>(FindObjectsInactive.Include))
             {
                 var materials = renderer.sharedMaterials;
                 if (!materials.Any(PackageShader))

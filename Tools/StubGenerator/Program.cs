@@ -17,9 +17,20 @@ internal static class Program
 {
     private static int Main(string[] args)
     {
+        try { return Run(args); }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"StubGenerator: {ex.Message}");
+            return 1;
+        }
+    }
+
+    private static int Run(string[] args)
+    {
         if (args.Length < 3)
         {
             Console.Error.WriteLine("usage: StubGenerator <Assembly-CSharp.dll> <stub-roots.txt> <output dir>");
+            Console.Error.WriteLine(InteropGenerator.Usage);
             return 1;
         }
 
@@ -31,6 +42,11 @@ internal static class Program
             .Select(l => l.Split('#')[0].Trim())
             .Where(l => l.Length > 0)
             .ToList();
+
+        if (InteropGenerator.IsInterop(dll))
+            return InteropGenerator.Run(dll, roots, output, args[3..]);
+        if (args.Length != 3)
+            throw new ArgumentException("IL2CPP arguments require the interop directory or its Assembly-CSharp.dll.");
 
         var generator = new Generator(dll);
         foreach (var root in roots)

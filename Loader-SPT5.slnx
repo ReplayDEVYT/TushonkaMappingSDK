@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/Client/">
+    <Project Path="Client/CustomMapLoader.csproj" />
+  </Folder>
+  <Folder Name="/Server/">
+    <Project Path="Server/CustomMapLoader.csproj" />
+  </Folder>
+</Solution>

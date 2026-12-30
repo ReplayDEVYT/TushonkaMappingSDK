@@ -204,7 +204,7 @@ namespace TarkovSDK.Editor
                     break;
                 case Action.Announce:
                     ClipList("Announcement");
-                    EditorGUILayout.LabelField(Object.FindObjectOfType<QueuePlayer>() == null ? "A PA system with two speakers is added; move the speakers around the map."
+                    EditorGUILayout.LabelField(TarkovSceneObjects.First<QueuePlayer>() == null ? "A PA system with two speakers is added; move the speakers around the map."
                                                    : "Plays on the scene's PA system, on all its speakers.", EditorStyles.wordWrappedMiniLabel);
                     break;
                 case Action.LampsOn:
@@ -726,7 +726,7 @@ namespace TarkovSDK.Editor
 
         private GameObject ConnectAnnouncement()
         {
-            var pa = Object.FindObjectOfType<QueuePlayer>();
+            var pa = TarkovSceneObjects.First<QueuePlayer>();
             if (pa == null)
             {
                 pa = TarkovFacilitySystems.CreatePa(null);
@@ -802,7 +802,7 @@ namespace TarkovSDK.Editor
                 }
             }
 
-            var announcements = Object.FindObjectsOfType<InteractiveSubscriber>();
+            var announcements = TarkovSceneObjects.All<InteractiveSubscriber>();
             if (announcements.Length > 0)
             {
                 EditorGUILayout.Space();

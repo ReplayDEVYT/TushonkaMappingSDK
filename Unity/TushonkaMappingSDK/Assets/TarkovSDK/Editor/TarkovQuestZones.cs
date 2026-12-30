@@ -57,7 +57,7 @@ namespace TarkovSDK.Editor
             EditorGUILayout.HelpBox($"Quests find this zone by its Id, for {what}. Use the same Id in your quest.", MessageType.None);
             if (string.IsNullOrWhiteSpace(zone._id))
                 EditorGUILayout.HelpBox("No Id: no quest can use this zone.", MessageType.Warning);
-            else if (Object.FindObjectsOfType<TriggerWithId>(true).Any(z => z != zone && z.GetType() == zone.GetType() && z._id == zone._id))
+            else if (TarkovSceneObjects.All<TriggerWithId>(FindObjectsInactive.Include).Any(z => z != zone && z.GetType() == zone.GetType() && z._id == zone._id))
                 EditorGUILayout.HelpBox("Another zone of this kind has the same Id.", MessageType.Warning);
             if (!(zone.GetComponent<Collider>()?.isTrigger ?? false))
                 EditorGUILayout.HelpBox("It needs a trigger collider (a box with Is Trigger) on the same object.", MessageType.Error);

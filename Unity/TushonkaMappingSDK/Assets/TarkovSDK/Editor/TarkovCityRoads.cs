@@ -31,8 +31,8 @@ namespace TarkovSDK.Editor
         private static List<TarkovCityRoad> _roads;
         private static List<TarkovCityJunction> _junctions;
         // the hash each road or junction was last built with, by instance id (falls back to the saved BuiltHash)
-        private static readonly Dictionary<int, int> Built = new Dictionary<int, int>();
-        private static readonly Dictionary<int, (int Hash, List<Frame> Frames)> FrameCache = new Dictionary<int, (int, List<Frame>)>();
+        private static readonly Dictionary<EntityId, int> Built = new Dictionary<EntityId, int>();
+        private static readonly Dictionary<EntityId, (int Hash, List<Frame> Frames)> FrameCache = new Dictionary<EntityId, (int, List<Frame>)>();
 
         static TarkovCityRoads()
         {
@@ -82,7 +82,7 @@ namespace TarkovSDK.Editor
         }
 
         private static bool NeedsBuild(Object o, int saved, int hash) =>
-            Built.TryGetValue(o.GetInstanceID(), out var last) ? last != hash : saved != hash;
+            Built.TryGetValue(o.GetEntityId(), out var last) ? last != hash : saved != hash;
 
         private static int KitHash(TarkovCityKit kit) => kit != null ? JsonUtility.ToJson(kit).GetHashCode() : 0;
 
@@ -302,7 +302,7 @@ namespace TarkovSDK.Editor
                 }
             BuildParts(root, j.Kit, "Junction_" + j.Id, surface, sidewalks, curbs, markings);
             int hash = Hash(j);
-            Built[j.GetInstanceID()] = hash;
+            Built[j.GetEntityId()] = hash;
             j.BuiltHash = hash;
             EditorUtility.SetDirty(j);
         }
@@ -328,10 +328,10 @@ namespace TarkovSDK.Editor
         public static List<Frame> Frames(TarkovCityRoad road)
         {
             int hash = Hash(road);
-            if (FrameCache.TryGetValue(road.GetInstanceID(), out var cached) && cached.Hash == hash)
+            if (FrameCache.TryGetValue(road.GetEntityId(), out var cached) && cached.Hash == hash)
                 return cached.Frames;
             var frames = BuildFrames(road);
-            FrameCache[road.GetInstanceID()] = (hash, frames);
+            FrameCache[road.GetEntityId()] = (hash, frames);
             return frames;
         }
 
@@ -641,7 +641,7 @@ namespace TarkovSDK.Editor
             }
             BuildParts(root, road.Kit, "Road_" + road.Id, surface, sidewalks, curbs, markings);
             int hash = Hash(road);
-            Built[road.GetInstanceID()] = hash;
+            Built[road.GetEntityId()] = hash;
             road.BuiltHash = hash;
             EditorUtility.SetDirty(road);
         }

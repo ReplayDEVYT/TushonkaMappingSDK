@@ -288,7 +288,7 @@ namespace TarkovSDK.Editor
                 EditorApplication.ExecuteMenuItem("Tarkov SDK/Tools/Extracts/Extracts...");
             DrawDefaultInspector();
             var exfil = (ExfiltrationPoint)target;
-            bool doors = FindObjectsOfType<ExfiltrationDoor>().Any(d => d.Subscribee == exfil);
+            bool doors = TarkovSceneObjects.All<ExfiltrationDoor>().Any(d => d.Subscribee == exfil);
             if (!doors || !PreviewGui.Begin("exfil status"))
                 return;
             EditorGUILayout.LabelField($"Status: {TarkovPreview.GetStatus(exfil)}" + (TarkovPreview.HasStatus(exfil) ? " (preview)" : " (at raid start)"), EditorStyles.miniLabel);
@@ -431,7 +431,7 @@ namespace TarkovSDK.Editor
             int speakers = player.GetComponentsInChildren<AudioSource>().Length;
             EditorGUILayout.LabelField(speakers == 0 ? "No speakers: add AudioSources as children (GameObject > Tarkov SDK > Sound > PA > Speaker)."
                                            : $"{speakers} speaker(s). Announcements play on all of them at once, one after another.", EditorStyles.wordWrappedMiniLabel);
-            var subscribers = FindObjectsOfType<InteractiveSubscriber>().Where(s => s.QueuePlayer == player).ToList();
+            var subscribers = TarkovSceneObjects.All<InteractiveSubscriber>().Where(s => s.QueuePlayer == player).ToList();
             EditorGUILayout.LabelField($"{subscribers.Count} announcement(s) queue here.", EditorStyles.miniLabel);
             if (!PreviewGui.Begin("PA system"))
                 return;

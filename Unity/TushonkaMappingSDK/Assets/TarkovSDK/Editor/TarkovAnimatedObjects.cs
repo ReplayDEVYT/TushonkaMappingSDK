@@ -87,7 +87,7 @@ namespace TarkovSDK.Editor
                 return;
             var root = settings.Animator.gameObject;
             var folder = Folder(root);
-            string name = $"{root.name}_{Math.Abs(root.GetInstanceID())}";
+            string name = $"{root.name}_{root.GetEntityId()}";
             var existing = settings.Animator.runtimeAnimatorController as AnimatorController;
             var path = existing != null && AssetDatabase.GetAssetPath(existing).StartsWith(folder, StringComparison.Ordinal)
                 ? AssetDatabase.GetAssetPath(existing) : AssetDatabase.GenerateUniqueAssetPath($"{folder}/{name}.controller");

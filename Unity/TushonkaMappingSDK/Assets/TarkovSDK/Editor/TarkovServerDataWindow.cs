@@ -69,7 +69,19 @@ namespace TarkovSDK.Editor
                 return;
             }
 
+            if (string.IsNullOrWhiteSpace(_definition.SptRoot))
+            {
+                EditorGUILayout.HelpBox("Select the SPT game folder on the Map Definition.", MessageType.Info);
+                return;
+            }
             EditorGUILayout.LabelField(MapDir, EditorStyles.miniLabel);
+            if (_loadedFrom == null || NormalizePath(_loadedFrom) != NormalizePath(MapDir))
+            {
+                EditorGUILayout.HelpBox("The map or SPT folder changed. Reload the server data for this folder.", MessageType.Warning);
+                if (GUILayout.Button("Reload") && ConfirmDiscard())
+                    AfterGui(Load);
+                return;
+            }
             if (_base == null)
             {
                 EditorGUILayout.HelpBox($"No base.json for '{_definition.MapId}' in the server mod folder.", MessageType.Warning);
@@ -197,7 +209,8 @@ namespace TarkovSDK.Editor
             _jsonEdited = false;
             _name = _description = "";
             _keys = new List<KeyValuePair<string, string>>();
-            if (_definition == null)
+            _loadedFrom = null;
+            if (_definition == null || string.IsNullOrWhiteSpace(_definition.SptRoot))
                 return;
             try
             {
@@ -249,6 +262,21 @@ namespace TarkovSDK.Editor
             _base["IconY"] = _iconY;
         }
 
+        // Mirror the loader's 5.x defaults. Detect the target from its retail
+        // locations so opening an existing 4.x project does not migrate it.
+        private void AddLocationDefaults(JObject data)
+        {
+            if (!_usesSpt5LocationFields)
+                return;
+            data["HighLevelLocationId"] ??= "";
+            data["LockedByQuest"] ??= false;
+            data["HiddenWhenLockedByQuest"] ??= false;
+            data["ForceOfflineRaidInPVE"] ??= false;
+            data["SavageForceOfflineRaidInPVE"] ??= false;
+            data["SavageForceOnlineRaidInPVE"] ??= false;
+            data["EnableTraining"] ??= true;
+        }
+
         private void Save()
         {
             if (!ApplyJson())
@@ -268,8 +296,6 @@ namespace TarkovSDK.Editor
                     ["Description"] = _description,
                     ["Keys"] = keys,
                 };
-                File.WriteAllText(LocalePath, locale.ToString(Formatting.Indented));
-
                 _locationId = (_locationId ?? "").Trim();
                 if (_locationId != _definition.MapId &&
                     !EditorUtility.DisplayDialog("Server Data", $"Location ID '{_locationId}' doesn't match the map name '{_definition.MapId}', " +
@@ -285,10 +311,12 @@ namespace TarkovSDK.Editor
                                                  "Save anyway?", "Save", "Cancel"))
                     return;
                 PushFieldsToBase();
+                AddLocationDefaults(_base);
                 if (_base["waves"] is JArray waves)
                     for (int i = 0; i < waves.Count; i++)
                         waves[i]["number"] = i;
                 File.WriteAllText(BasePath, _base.ToString(Formatting.Indented));
+                File.WriteAllText(LocalePath, locale.ToString(Formatting.Indented));
                 SaveMenu();
 
                 _dirty = false;
@@ -305,7 +333,7 @@ namespace TarkovSDK.Editor
         {
             var existing = new HashSet<string>(_keys.Select(k => k.Key));
             int added = 0;
-            foreach (var exfil in FindObjectsOfType<ExfiltrationPoint>(true))
+            foreach (var exfil in TarkovSceneObjects.All<ExfiltrationPoint>(FindObjectsInactive.Include))
             {
                 var name = exfil.Settings?.Name;
                 if (string.IsNullOrEmpty(name) || !existing.Add(name))
@@ -314,7 +342,7 @@ namespace TarkovSDK.Editor
                 added++;
             }
             // transits show their name, description and conditions keys in the transit UI
-            foreach (var transit in FindObjectsOfType<TransitPoint>(true))
+            foreach (var transit in TarkovSceneObjects.All<TransitPoint>(FindObjectsInactive.Include))
             {
                 var p = transit.parameters;
                 if (p == null)
@@ -322,7 +350,7 @@ namespace TarkovSDK.Editor
                 string destination = string.IsNullOrEmpty(p.location) ? "another map" : p.location;
                 foreach (var (key, text) in new[]
                          {
-                             (p.name, $"Transit to {destination}"),
+                             (p.name, $"TRANSIT{p.id:00}"),
                              (p.description, $"Transit to {destination}"),
                              (p.conditions, ""),
                          })
@@ -351,6 +379,11 @@ namespace TarkovSDK.Editor
             data["Id"] = _definition.MapId;
             data["_Id"] = NewMongoId();
             data["Name"] = _definition.MapId;
+            var scene = data["Scene"] as JObject ?? new JObject();
+            scene["path"] = TarkovMapBuilder.PresetBundleKey(_definition.MapId);
+            scene["rcid"] = TarkovMapBuilder.PresetRcid(_definition.MapId);
+            data["Scene"] = scene;
+            AddLocationDefaults(data);
             Directory.CreateDirectory(MapDir);
             File.WriteAllText(BasePath, data.ToString(Formatting.Indented));
             Debug.Log($"[Tarkov SDK] Created {BasePath} from the sdk_example template.");
