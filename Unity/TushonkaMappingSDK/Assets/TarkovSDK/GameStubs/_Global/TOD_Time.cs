@@ -6,7 +6,9 @@
 
 public class TOD_Time : global::UnityEngine.MonoBehaviour
 {
-    public bool LockCurrentTime;
+    [global::UnityEngine.Serialization.FormerlySerializedAs("LockCurrentTime")]
+    public bool _lockCurrentTime;
+    public bool LockCurrentTime { get => _lockCurrentTime; set => _lockCurrentTime = value; }
     [global::UnityEngine.Tooltip("Length of one day in minutes.")]
     public float DayLengthInMinutes = 30f;
     [global::UnityEngine.Tooltip("Set the date to the current device date on start.")]

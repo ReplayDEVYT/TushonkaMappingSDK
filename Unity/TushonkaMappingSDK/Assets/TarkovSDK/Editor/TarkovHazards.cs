@@ -18,7 +18,7 @@ namespace TarkovSDK.Editor
     //    row deep in, in the head. Its SniperImitator plays the distant shot and muzzle flash from one of its
     //    sniper positions; the game's own sound and flash (the SVD's) aren't loaded on SDK maps, so the client
     //    fills in a loaded sniper sound and skips the flash.
-    //  - Flare Zone: a FlareShootDetectorZone with a PlayersWithImmuneToSniperFireCollector, as Customs'
+    //  - Flare Zone: a FlareShootDetectorZone with a PlayersWithImmuneToSniperFire, as Customs'
     //    FlareFireCollector_zone: firing a green flare (ExitActivate) while standing in it makes the player and
     //    their group immune to the sniper zones that use it. A flare extract is an extract behind such a zone.
     //  - Immune items: the zone also spares players carrying one of these items, which Tarkov itself doesn't
@@ -108,7 +108,7 @@ namespace TarkovSDK.Editor
 
         // ------------------------------------------------------------ flare zone
 
-        public static PlayersWithImmuneToSniperFireCollector CreateFlareZone(Transform parent)
+        public static PlayersWithImmuneToSniperFire CreateFlareZone(Transform parent)
         {
             var go = TarkovFacilitySystems.Child(parent, "FlareZone", Vector3.zero);
             // retail: 30 x 2 x 10 m, where the player stands to fire
@@ -120,8 +120,7 @@ namespace TarkovSDK.Editor
             detector.zoneID = "";
             detector.flareTypeForHandle = FlareEventType.ExitActivate;
             detector._triggerHandlers = new List<PhysicsTriggerHandler> { handler };
-            var collector = go.AddComponent<PlayersWithImmuneToSniperFireCollector>();
-            collector.flareTypeForImmune = FlareEventType.ExitActivate;
+            var collector = go.AddComponent<PlayersWithImmuneToSniperFire>();
             return collector;
         }
 
@@ -398,7 +397,7 @@ namespace TarkovSDK.Editor
             Gizmos.color = new Color(0.2f, 1f, 0.3f);
             Gizmos.DrawWireCube(box.center, box.size);
             Gizmos.matrix = Matrix4x4.identity;
-            var collector = zone.GetComponent<PlayersWithImmuneToSniperFireCollector>();
+            var collector = zone.GetComponent<PlayersWithImmuneToSniperFire>();
             if (collector != null)
                 foreach (var sniper in Object.FindObjectsOfType<SniperFiringZone>().Where(s => s._playersWithImmuneToFire == collector))
                     Gizmos.DrawLine(zone.transform.position, sniper.transform.position);

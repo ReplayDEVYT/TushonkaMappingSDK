@@ -260,7 +260,11 @@ namespace TarkovSDK.Editor
         public static bool IsLighting(GameIndexEntry e) => e.Category == Data && e.Signature.StartsWith("Data|lighting");
 
         // the components a map's lighting is made of
-        public static readonly string[] LightingScripts = { "LevelSettings", "TOD_Sky", "EFT.Weather.TODSkySimple", "EFT.Weather.WeatherController", "AmbientLight" };
+        public static readonly string[] LightingScripts =
+        {
+            "LevelSettings", "TOD_Sky", "Sky_Rs", "EFT.Weather.TODSkySimple",
+            "EFT.Weather.WeatherControllerMono", "EFT.Weather.WeatherControllerRs", "AmbientLight",
+        };
 
         // the game's effects (explosions, impacts, flashes) and the bundles its materials' shaders and textures are in
         public const string EffectsBundle = "assets/systems/effects/particlesystems/effects.bundle";
@@ -385,11 +389,16 @@ namespace TarkovSDK.Editor
             ("Mounted Guns", UnitSize), ("Explosives", 4f), ("Fires", 6f),
         };
 
-        private static readonly (string Folder, string Name)[] MapFolders =
+        private static readonly (string Folder, string Key, string Name)[] MapFolders =
         {
-            ("Custom", "Customs"), ("Factory_Rework", "Factory"), ("Factory", "Factory"), ("Shopping_Mall", "Interchange"),
-            ("Laboratory", "Labs"), ("Labyrinth", "Labyrinth"), ("Lighthouse", "Lighthouse"), ("Reserve_Base", "Reserve"),
-            ("shorline", "Shoreline"), ("City", "Streets"), ("Woods", "Woods"), ("Sandbox", "Ground Zero"), ("bunker", "Hideout"),
+            ("Custom", "Customs", "Customs"), ("Factory_Rework", "Factory", "Factory"), ("Factory", "Factory", "Factory"),
+            ("Shopping_Mall", "Interchange", "Interchange"), ("Laboratory", "Labs", "Labs"), ("Labyrinth", "Labyrinth", "Labyrinth"),
+            ("Lighthouse", "Lighthouse", "Lighthouse"), ("Reserve_Base", "Reserve", "Reserve"), ("shorline", "Shoreline", "Shoreline"),
+            ("City", "Streets", "Streets"), ("Woods", "Woods", "Woods"), ("Sandbox", "GroundZero", "Ground Zero"),
+            ("Terminal", "Terminal", "Terminal"), ("Icebreaker", "Icebreaker", "Icebreaker"), ("bunker", "Hideout", "Hideout"),
+            // These used to be discovered by folder name. Preserve the cached keys.
+            ("Venders", "Venders", "Vendors"), ("Factory_event", "Factory_event", "Factory (event)"),
+            ("Laboratory_Event", "Laboratory_Event", "Labs (event)"), ("Sandbox_StartLocation", "Sandbox_StartLocation", "Ground Zero (intro)"),
         };
 
         // Arena: a defunct debug map
@@ -410,7 +419,7 @@ namespace TarkovSDK.Editor
                 var known = MapFolders.FirstOrDefault(f => string.Equals(f.Folder, folder, StringComparison.OrdinalIgnoreCase));
                 string name = known.Name ?? folder;
                 if (!maps.TryGetValue(name, out var map))
-                    maps[name] = map = new GameMap { Key = name.Replace(" ", ""), Name = name };
+                    maps[name] = map = new GameMap { Key = known.Key ?? name.Replace(" ", ""), Name = name };
                 map.Scenes.Add(i);
             }
             var order = MapFolders.Select(f => f.Name).Distinct().ToList();
@@ -699,16 +708,57 @@ namespace TarkovSDK.Editor
                 Name = "Lighting: " + sceneName,
                 Scene = sceneIndex,
                 Asset = file.Name,
-                Detail = found.Contains("TOD_Sky") ? "full weather: TOD sky, weather, ambient light, LevelSettings"
+                Detail = found.Contains("Sky_Rs") ? "RenderStack sky and lighting" + (found.Contains("TOD_Sky") ? ", TOD sky" : "")
+                    : found.Contains("TOD_Sky") ? "full weather: TOD sky, weather, ambient light, LevelSettings"
                     : found.Contains("EFT.Weather.TODSkySimple") ? "simple rig: TODSkySimple, ambient light, LevelSettings" : "LevelSettings only",
                 Count = 1,
                 Signature = $"Data|lighting|{file.Name}",
             });
             try
             {
-                // LevelSettings' first field is its CameraPrefab; a Camera's first its GameObject
-                var camera = file.ReadScript(level, out _, (r, size) => r.PPtr());
-                if (camera.IsNull || !files.Resolve(file, camera, out var cf, out var ci))
+                var cameraSource = file;
+                GamePPtr camera;
+                if (file.Version == 23)
+                {
+                    // The 5.x LevelSettings header contains season flags, Common,
+                    // HysteresisFilter and an optional PrismPresetPrefab.
+                    var fields = file.ReadScript(level, out _, (r, size) =>
+                    {
+                        if (size < 44)
+                            return (Common: default(GamePPtr), Preset: default(GamePPtr));
+                        r.Skip(8);
+                        var common = r.PPtr();
+                        r.Skip(12);
+                        return (Common: common, Preset: r.PPtr());
+                    });
+                    if (!fields.Preset.IsNull && files.Resolve(file, fields.Preset, out var pf, out var pi) &&
+                        pf.ScriptHeader(pi.PathId, out _, out _, out var ps) && files.Script(pf, ps).Name == "Prism.Utils.PrismPreset")
+                    {
+                        entries.Add(new GameIndexEntry
+                        {
+                            Category = Data, Name = "PRISM: " + sceneName, Scene = sceneIndex,
+                            Asset = pf.Name, AssetId = pi.PathId, Detail = "the map's PRISM preset", Count = 1,
+                            Signature = $"Data|prism|{pf.Name}:{pi.PathId}",
+                        });
+                        return;
+                    }
+                    if (fields.Common.IsNull || !files.Resolve(file, fields.Common, out cameraSource, out var settings) ||
+                        !cameraSource.ScriptHeader(settings.PathId, out _, out _, out var scp) ||
+                        files.Script(cameraSource, scp).Name != "EFT.CameraControl.CommonGraphicsSettings")
+                        return;
+                    // Optic and gameplay cameras are the final pair of references.
+                    // RenderStack cameras without PrismEffects are intentionally skipped.
+                    camera = cameraSource.ReadScript(settings.PathId, out _, (r, size) =>
+                    {
+                        if (size < 24)
+                            return default(GamePPtr);
+                        r.Skip(size - 12);
+                        return r.PPtr();
+                    });
+                }
+                else
+                    camera = file.ReadScript(level, out _, (r, size) => r.PPtr());
+                if (camera.IsNull || !files.Resolve(cameraSource, camera, out var cf, out var ci) || ci.ClassId != 20)
                     return;
                 var raw = cf.RawBytes(ci.Start, 12);
                 long goId = BitConverter.ToInt64(raw, 4);

@@ -1,3 +1,4 @@
+using BaseLight = RenderStackStructure.Features.CustomLights.BaseLight;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -856,7 +857,7 @@ namespace TarkovSDK.Editor
             _customColor = custom.Select(c => c != null ? c.Color : Color.black).ToArray();
             foreach (var c in custom)
                 TarkovPreview.RecordEnabled(c);
-            foreach (var flare in lamp.MultiFlareLights ?? new MultiFlare.FlareLight[0])
+            foreach (var flare in lamp.MultiFlareLights ?? new RenderStackStructure.FlaresStructure.FlareLight[0])
                 TarkovPreview.RecordEnabled(flare);
             foreach (var go in Objects())
                 TarkovPreview.RecordActive(go);
@@ -1058,7 +1059,7 @@ namespace TarkovSDK.Editor
                 return;
             _lightsOn = on;
             var lamp = Lamp;
-            foreach (var flare in lamp.MultiFlareLights ?? new MultiFlare.FlareLight[0])
+            foreach (var flare in lamp.MultiFlareLights ?? new RenderStackStructure.FlaresStructure.FlareLight[0])
                 if (flare != null)
                     flare.enabled = on;
             foreach (var light in lamp.Lights ?? new Light[0])

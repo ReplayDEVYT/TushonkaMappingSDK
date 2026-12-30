@@ -9,6 +9,10 @@ namespace EFT.Interactive
     public class Switch : global::EFT.Interactive.WorldInteractiveObject
     {
         [global::UnityEngine.Header("-------------  Switch -----------")]
+        [global::UnityEngine.SerializeField]
+        public bool _typeSpecificLogOnUse;
+        [global::UnityEngine.SerializeField]
+        public string _specificLogOnUse;
         public bool DontAnimateRotation;
         public string ContextMenuTip;
         public float Delay;

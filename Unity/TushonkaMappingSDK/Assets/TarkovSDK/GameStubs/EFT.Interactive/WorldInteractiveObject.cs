@@ -42,10 +42,15 @@ namespace EFT.Interactive
         public global::EFT.Interactive.EDoorState _doorState;
         [global::UnityEngine.SerializeField]
         public global::DoorHandle _handle;
+#if UNITY_EDITOR
+        [global::TarkovSDK.LegacyAuthoringField]
         [global::UnityEngine.SerializeField]
         public bool _forceLocalInteraction;
+#endif
         [global::UnityEngine.SerializeField]
         public bool NoInteractionsAllowed;
+        [global::UnityEngine.SerializeField]
+        public float _maxAllowedDistance = -1f;
         [global::UnityEngine.SerializeField]
         public global::EFT.Interactive.WorldInteractiveObject.MBOITRenderer[] _mboitRenderers;
         public global::EInteraction DoorKeyOpenInteraction = global::EInteraction.DoorKeyOpen;
@@ -63,6 +68,9 @@ namespace EFT.Interactive
         public int _squeakSoundRolloff = 35;
         [global::UnityEngine.SerializeField]
         public int _openSoundRolloff = 35;
+        [global::UnityEngine.SerializeField]
+        public global::UnityEngine.AnimationCurve _spreadSoundCurve = new global::UnityEngine.AnimationCurve(
+            new global::UnityEngine.Keyframe(0f, 0.5f), new global::UnityEngine.Keyframe(1f, 0f));
 
         public enum EDoorAxis
         {

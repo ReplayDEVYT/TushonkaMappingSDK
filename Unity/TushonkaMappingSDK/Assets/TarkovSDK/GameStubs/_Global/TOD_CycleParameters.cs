@@ -7,9 +7,11 @@
 [global::System.Serializable]
 public class TOD_CycleParameters
 {
+    [global::UnityEngine.Serialization.FormerlySerializedAs("Hour")]
     [global::UnityEngine.Tooltip("Current hour of the day.")]
     [global::UnityEngine.Range(0f, 24f)]
-    public float Hour = 12f;
+    public float _hour = 12f;
+    public float Hour { get => _hour; set => _hour = value; }
     [global::UnityEngine.Tooltip("Current day of the month.")]
     [global::UnityEngine.Range(0f, 31f)]
     public int Day = 15;

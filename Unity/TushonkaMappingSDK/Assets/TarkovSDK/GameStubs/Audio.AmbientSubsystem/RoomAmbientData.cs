@@ -18,8 +18,10 @@ namespace Audio.AmbientSubsystem
         [global::UnityEngine.Header("Room Outdoor Settings")]
         [global::UnityEngine.Range(0f, 1f)]
         public float OutdoorAmbientVolume = 0.1f;
+        [global::UnityEngine.Serialization.FormerlySerializedAs("OutdoorAmbientHighCutFreq")]
         [global::UnityEngine.Range(20f, 22000f)]
-        public float OutdoorAmbientHighCutFreq = 0.5f;
+        public float OutdoorAmbientLowpassFreq = 20f;
+        public float OutdoorAmbientHighCutFreq { get => OutdoorAmbientLowpassFreq; set => OutdoorAmbientLowpassFreq = value; }
         [global::UnityEngine.Header("Precipitation Settings")]
         public global::Audio.AmbientSubsystem.Data.SeasonClipsContentPreset SeasonSoundPreset;
         public bool UseVolumeRange;

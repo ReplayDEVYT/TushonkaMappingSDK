@@ -123,18 +123,18 @@ namespace TarkovSDK.Editor
 
         // ---- writing
 
-        // a format 22 serialized file with type trees, for the Windows player
-        // the types' hashes in the game's bundles (Unity 2022.3.43f1)
-        private static readonly Dictionary<int, string> TypeHashes = new Dictionary<int, string>
+        // Unity 6000.5.7f1, Windows player. A v23 tree has a separate content hash.
+        // These class layouts and common-string offsets match the native audio bundles.
+        private static readonly Dictionary<int, (string Type, string Tree)> TypeHashes = new Dictionary<int, (string, string)>
         {
-            [83] = "57a6370a001d5449abd37c2184ec5138",
-            [142] = "97da5f4688e45a57c8b42d4f42497297",
+            [83] = ("57a6370a001d5449abd37c2184ec5138", "9eb8b6de7ccec4d98ab62f5403f5893a"),
+            [142] = ("97da5f4688e45a57c8b42d4f42497297", "8dc80a0a3bdca7a6804b5cf5ce093631"),
         };
 
         private static byte[] SerializedFile((int ClassId, GameTypeNode Tree)[] types, (long PathId, int Type, byte[] Data)[] objects)
         {
             var meta = new GameWriter();
-            meta.CString("2022.3.43f1");
+            meta.CString(TarkovGameTypeTrees.UnityVersion);
             meta.I32(19);
             meta.U8(1);
             meta.I32(types.Length);
@@ -143,12 +143,14 @@ namespace TarkovSDK.Editor
                 meta.I32(classId);
                 meta.U8(0);
                 meta.I16(-1);
-                var hash = new byte[16];
-                if (TypeHashes.TryGetValue(classId, out var hex))
-                    for (int i = 0; i < 16; i++)
-                        hash[i] = Convert.ToByte(hex.Substring(i * 2, 2), 16);
-                meta.Bytes(hash);
-                GameWriter.TypeBlob(meta, tree);
+                var hashes = TypeHashes[classId];
+                string hex = hashes.Type + hashes.Tree;
+                for (int i = 0; i < hex.Length; i += 2)
+                    meta.U8(Convert.ToByte(hex.Substring(i, 2), 16));
+                var blob = new GameWriter(0);
+                GameWriter.TypeBlob(blob, tree);
+                meta.I32(checked((int)blob.Position));
+                meta.Bytes(blob.ToArray());
                 meta.I32(0);
             }
             meta.I32(objects.Length);
@@ -188,7 +190,7 @@ namespace TarkovSDK.Editor
                 Big32(at, (uint)((ulong)v >> 32));
                 Big32(at + 4, (uint)v);
             }
-            Big32(8, 22);
+            Big32(8, 23);
             Big32(20, (uint)metadata.Length);
             Big64(24, size);
             Big64(32, dataOffset);
@@ -233,7 +235,7 @@ namespace TarkovSDK.Editor
             head.CString("UnityFS");
             head.U32(8);
             head.CString("5.x.x");
-            head.CString("2022.3.43f1");
+            head.CString(TarkovGameTypeTrees.UnityVersion);
             int headerSize = head.Length + 8 + 4 + 4 + 4;
             // block info and directory together (0x40), padded to 16 after the header (0x200), uncompressed
             int start = (headerSize + 15) & ~15;
@@ -422,7 +424,7 @@ namespace TarkovSDK.Editor
             }
         }
 
-        // a type tree as a format 22 blob: 32-byte nodes, then their strings (all in its own string table)
+        // v23 tree prefix, 32-byte nodes, then the strings absent from the shared table.
         public static void TypeBlob(GameWriter w, GameTypeNode tree)
         {
             var nodes = new List<(GameTypeNode Node, int Level)>();
@@ -434,7 +436,7 @@ namespace TarkovSDK.Editor
             }
             Walk(tree, 0);
             var strings = new MemoryStream();
-            var offsets = new Dictionary<string, uint>();
+            var offsets = GameTypeTrees.CommonOffsets();
             uint Offset(string s)
             {
                 if (offsets.TryGetValue(s, out var known))
@@ -463,6 +465,8 @@ namespace TarkovSDK.Editor
             }
             var nodeBytes = raw.ToArray();
             var stringBytes = strings.ToArray();
+            w.U32(0x7474686d); // "mhtt"
+            w.I32(23);
             w.I32(nodes.Count);
             w.I32(stringBytes.Length);
             w.Bytes(nodeBytes);

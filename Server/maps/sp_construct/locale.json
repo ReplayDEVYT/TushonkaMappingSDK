@@ -1,0 +1,11 @@
+{
+  "Name": "Construct",
+  "Description": "A familiar looking place. A great example of how a construction site would look.",
+  "Keys": {
+    "Sniper Bridge": "Sniper Bridge",
+    "Dark Room Extract": "Dark Room Extract",
+    "Elevator Extract Test": "Elevator Extract Test",
+    "To Customs": "TRANSIT01",
+    "By the tall building": "Transit to Customs"
+  }
+}

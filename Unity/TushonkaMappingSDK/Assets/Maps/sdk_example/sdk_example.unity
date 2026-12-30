@@ -22905,7 +22905,7 @@ MonoBehaviour:
     Position: {x: 20, y: 0, z: 20}
     Rotation: {x: 0, y: 0, z: 0, w: 1}
     Sides: 4
-    Categories: 3
+    Categories: 7
     Infiltration: 
     BotZone: {fileID: 1814963977}
     DelayToCanSpawnSec: 4
@@ -32321,7 +32321,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   Subscribee: {fileID: 738470312}
-  Delay: 0
+  Delay: 4
   Spline: {fileID: 446725231}
   Driver: {fileID: 985094594}
   _previousT: 0

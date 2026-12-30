@@ -1,12 +1,18 @@
-﻿# Game types the SDK exposes as full stubs (every serialized field emitted).
-# Types referenced by these are pulled in automatically: plain [Serializable] types and enums in
-# full, other components as empty "shallow" stubs. Add a line here to give a shallow stub its fields.
+﻿# Required game types for the SDK.
+# IL2CPP checks these roots and the entire --schema directory. Add verified C# schemas and
+# Unity metadata before adding new roots. Interop alone cannot prove which fields Unity stores.
+# Legacy Mono input expands referenced serializable types and enums automatically.
 # Nested types use '+' or '/', e.g. EFT.ScenesPreset+Guid.
 
 # --- scene loading ---
 EFT.ScenesPreset
 LocationScene
 LevelSettings
+HysteresisFilter
+ESeason
+EFT.CameraControl.CommonGraphicsSettings
+Systems.Effects.Effects
+EFT.VolumePropagation.Rendering.VolumeRenderConfig
 EFT.LocationExportInfo
 
 # --- spawning and bot zones ---
@@ -47,6 +53,10 @@ EFT.Interactive.DoorSwitch
 EFT.Interactive.LootableContainer
 EFT.Interactive.WindowBreaker
 EFT.Interactive.LampController
+CommonAssets.Scripts.Cutscenes.PrivateLootableContainer
+EFT.Interactive.BufferGates
+EFT.Interactive.BufferGateSwitcher
+GameObjectsToggleByDistance
 # a door's handle animation, played before the door swings
 DoorHandle
 
@@ -87,11 +97,11 @@ DynamicAnalyticSource
 TOD_Sky
 TOD_Components
 TOD_Resources
-EFT.Weather.WeatherController
+EFT.Weather.WeatherControllerMono
 EFT.Weather.WindController
-EFT.Rendering.Clouds.CloudController
+CloudController
 EFT.Rendering.Clouds.CloudRemapData
-EFT.Rendering.Clouds.CloudLayer
+RenderStackStructure.CloudsStructure.CloudSystem.CloudLayer.CloudLayer
 EFT.Weather.FogRemapData
 EFT.Weather.FogRemapDataV2
 WinterEventVisual
@@ -101,6 +111,7 @@ WetRenderer
 SnowRippleController
 SnowWetRenderer
 SnowFlakes
+ShadowMapExtractor
 RainFallDrops
 RainSplashController
 DepthPhotograper
@@ -139,12 +150,12 @@ Audio.AmbientSubsystem.Data.EnvironmentSoundContainer
 Audio.AmbientSubsystem.Data.MixerEnvironmentParameter
 
 # --- lights (Tarkov's own light types; LampController above groups and switches them) ---
-AreaLight
-TubeLight
+RenderStackStructure.Features.CustomLights.AreaLight
+RenderStackStructure.Features.CustomLights.TubeLight
 AdvancedLight
 CullingLightObject
 CullingAdvancedLightObject
-MultiFlare.FlareLight
+RenderStackStructure.FlaresStructure.FlareLight
 MultiFlare.FlareSceneSettings
 MultiFlare.ProFlareAtlas
 
@@ -196,6 +207,7 @@ EFT.Interactive.PlaceItemTrigger
 # --- spatial audio (each map's sound scene): rooms and portals under a cross-scene group, baked routes ---
 Audio.SpatialSystem.SpatialAudioSystem
 SpatialAudioRoom
+Audio.SpatialSystem.AudioRoomAreaColliderCache
 Audio.SpatialSystem.BaseSpatialAudioPortal
 Audio.SpatialSystem.SpatialAudioPortal
 Audio.SpatialSystem.UniversalTriggerSpatialAudioPortal
@@ -219,7 +231,7 @@ RigidbodySpawner
 BezierSplineTools.BezierSpline
 EFT.Interactive.FlareShootDetectorZone
 PhysicsTriggerHandler
-EFT.Interactive.PlayersWithImmuneToSniperFireCollector
+EFT.Interactive.PlayersWithImmuneToSniperFire
 EFT.Interactive.ScavExfiltrationPoint
 EFT.Interactive.SharedExfiltrationPoint
 
@@ -254,12 +266,14 @@ TreeInteractivePart
 # HandlerGOState hiding the cylinder), the fire's flickering light, breachable doors' splinters, container groups ---
 FlickeringLights
 EFT.GameTriggers.TriggerBallistic
+EFT.GameTriggers.TriggerDoorBallistic
+EFT.AudioMultipleClipContainer
 EFT.GameTriggers.HandlerExplosion
 EFT.GameTriggers.HandlerGOState
 BrokenDoor
 EFT.Interactive.LootableContainersGroup
 # volumetric light shafts (the raid camera's VolumetricLightRenderer draws them, Sandbox/VolumetricLight is always loaded)
-VolumetricLight
+RenderStackStructure.VolumetricsStructure.VolumetricLight
 
 # --- mounted guns (retail scenes' Utes/AGS; the SDK places the game's own Utes world prefab at raid start) ---
 EFT.Interactive.StationaryWeapon

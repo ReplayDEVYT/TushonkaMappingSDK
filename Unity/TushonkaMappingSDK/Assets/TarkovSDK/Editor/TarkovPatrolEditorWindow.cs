@@ -417,7 +417,7 @@ namespace TarkovSDK.Editor
             int hash = 17;
             foreach (var way in _zone.GetComponentsInChildren<PatrolWay>(true))
                 foreach (var p in TarkovPatrolGenerator.MainPoints(way))
-                    hash = hash * 31 + p.transform.position.GetHashCode() + way.GetInstanceID();
+                    hash = hash * 31 + p.transform.position.GetHashCode() + way.GetEntityId().GetHashCode();
             if (hash == _hash)
                 return;
             _hash = hash;
@@ -581,7 +581,7 @@ namespace TarkovSDK.Editor
                 point.transform.position = at;
                 point.CanUseByBoss = true;
                 Undo.RegisterCreatedObjectUndo(point.gameObject, "Add patrol point");
-                TarkovPatrolGenerator.SubPoints(point, _way.CoefSubPoints > 0f ? _way.CoefSubPoints : 1f, new Random(point.GetInstanceID()));
+                TarkovPatrolGenerator.SubPoints(point, _way.CoefSubPoints > 0f ? _way.CoefSubPoints : 1f, new Random(point.GetEntityId().GetHashCode()));
                 TarkovPatrolGenerator.Sync(_way);
                 _point = point;
                 Event.current.Use();

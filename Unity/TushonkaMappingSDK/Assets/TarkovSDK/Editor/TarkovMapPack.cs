@@ -53,7 +53,7 @@ namespace TarkovSDK.Editor
         public Texture2D LocationIcon;
 
         [Tooltip("SPT install to deploy to with Deploy To SPT (Build Map uses its Map Definition's instead).")]
-        public string SptRoot = "C:/spt41";
+        public string SptRoot = "";
 
         public const string PackJson = "pack.json";
 

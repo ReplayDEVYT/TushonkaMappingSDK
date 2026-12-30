@@ -115,8 +115,40 @@ namespace TarkovSDK.Editor
             door.interactPosition2 = new Vector3(side * width * 0.55f, 0f, 0.8f);
             door.viewTarget1 = new Vector3(side * width * 0.88f, 1.0f, 0f);
             door.KickCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+            InitializeHandleMotion(doorHandle, side);
+            TarkovGameSounds.AssignWoodDoorClips(door);
             // Id is assigned when the map is built
             return door;
+        }
+
+        // Generated doors use a local XY leaf with a Z-facing lever. Derive
+        // the grip pose from its pivot so left and right handles move down.
+        internal static void InitializeHandleMotion(DoorHandle handle, float side)
+        {
+            var pivot = handle.transform;
+            handle.DefaultPosition = handle.OpenPosition = pivot.localPosition;
+            handle.DefaultRotation = pivot.localRotation;
+            handle.OpenRotation = pivot.localRotation * Quaternion.AngleAxis(-67f * side, Vector3.forward);
+            handle.OpenAnimation = new AnimationCurve(
+                new Keyframe(0f, 0f), new Keyframe(0.115f, 0f), new Keyframe(0.625f, 1f));
+            handle.LockedAnimation = AnimationCurve.EaseInOut(0f, 0f, 0.4f, 1f);
+        }
+
+        // Recognize only the fully uninitialized handle of the old generator.
+        // Never replace a custom curve, renderer, animated child or lock.
+        internal static void RepairGeneratedHandle(Door door)
+        {
+            var h = door._handle;
+            if (door.name != "DoorLeaf" || h == null || h.name != "Handle" || h.pos ||
+                h.transform.parent != door.transform || h.transform.childCount != 0 ||
+                h.GetComponent<Renderer>() != null || h == door.LockHandle ||
+                (h.OpenAnimation != null && h.OpenAnimation.length != 0) ||
+                (h.LockedAnimation != null && h.LockedAnimation.length != 0) ||
+                Quaternion.Dot(h.DefaultRotation, h.DefaultRotation) != 0f ||
+                Quaternion.Dot(h.OpenRotation, h.OpenRotation) != 0f)
+                return;
+            InitializeHandleMotion(h, Mathf.Sign(h.transform.localPosition.x));
+            EditorUtility.SetDirty(h);
         }
 
         private static GameObject BoxChild(Transform parent, string name, string layer, Vector3 center, Vector3 size)

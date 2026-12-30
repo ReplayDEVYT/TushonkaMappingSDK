@@ -35,6 +35,11 @@ namespace TarkovSDK.Editor
         public const string Roubles = "5449016a4bdc2d6f028b456f";
         public const string DrivePathName = "Drive Path";
 
+        // WheelDrive puts the car to sleep three seconds after Start, removing its
+        // rigidbody. If a random extract closes on load, let that finish before
+        // CarExtraction re-enables the driver. This does not change the paid timer.
+        private const float DriveAwayDelay = 4f;
+
         public enum Kind { Regular, Scav, Coop, Car, Flare, Elevator, ElevatorPower, ElevatorApproach, Transit }
 
         public static readonly (Kind Kind, string Label, string Help)[] Kinds =
@@ -78,7 +83,7 @@ namespace TarkovSDK.Editor
                 return Kind.Car;
             if (exfil.Settings?.ExfiltrationType == EExfiltrationType.Manual)
                 return Kind.Elevator;
-            if (exfil.transform.parent != null && exfil.transform.parent.GetComponentInChildren<PlayersWithImmuneToSniperFireCollector>(true) != null)
+            if (exfil.transform.parent != null && exfil.transform.parent.GetComponentInChildren<PlayersWithImmuneToSniperFire>(true) != null)
                 return Kind.Flare;
             return Kind.Regular;
         }
@@ -175,6 +180,7 @@ namespace TarkovSDK.Editor
             var holder = TarkovFacilitySystems.Child(root.transform, "CarExtraction", Vector3.zero);
             var extraction = holder.AddComponent<CarExtraction>();
             extraction.Subscribee = exfil;
+            extraction.Delay = DriveAwayDelay;
             extraction.Step = 0.1f;
             extraction.Driver = BuildCar(holder.transform, model, idle, start);
 
@@ -342,6 +348,8 @@ namespace TarkovSDK.Editor
         {
             foreach (var car in roots.SelectMany(r => r.GetComponentsInChildren<CarExtraction>(true)))
             {
+                if (car.Delay < DriveAwayDelay)
+                    report.Warnings.Add($"{sceneName}/{car.name}: set CarExtraction.Delay to at least {DriveAwayDelay} seconds to avoid losing the rigidbody on early departure.");
                 UpdateDrivePath(car);
                 var drive = car.Driver;
                 if (drive == null || car.Spline == null)
@@ -439,7 +447,7 @@ namespace TarkovSDK.Editor
             var maps = new List<string> { "bigmap", "factory4_day", "factory4_night", "Woods", "Shoreline", "Interchange", "RezervBase", "laboratory",
                                           "Lighthouse", "TarkovStreets", "Sandbox", "Sandbox_high", "Labyrinth" };
             var root = TarkovLootSpawnEditor.ItemDatabase.SptRoot();
-            var dir = root != null ? Path.Combine(root, "SPT_Runtime", "user", "mods", "CustomMapLoader", "maps") : null;
+            var dir = root != null ? Path.Combine(TarkovMapBuilder.ServerModDirectory(root), "maps") : null;
             if (dir != null && Directory.Exists(dir))
                 maps.AddRange(Directory.GetDirectories(dir).Select(Path.GetFileName).Where(m => !maps.Contains(m)));
             return maps;

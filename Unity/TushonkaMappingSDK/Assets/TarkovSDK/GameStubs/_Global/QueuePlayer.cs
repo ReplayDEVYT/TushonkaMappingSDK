@@ -6,5 +6,10 @@
 
 public class QueuePlayer : global::UnityEngine.MonoBehaviour
 {
+    public float MinGapBetweenTracks = 0.1f;
+    public float TailPadding = 2f;
+#if UNITY_EDITOR
+    [global::TarkovSDK.LegacyAuthoringField, global::UnityEngine.HideInInspector]
     public float QueueRefreshTime = 1f;
+#endif
 }

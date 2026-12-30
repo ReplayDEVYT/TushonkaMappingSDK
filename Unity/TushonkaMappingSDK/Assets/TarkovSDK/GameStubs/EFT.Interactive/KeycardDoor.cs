@@ -13,6 +13,8 @@ namespace EFT.Interactive
         [global::UnityEngine.SerializeField]
         public bool _openOnUnlock;
         [global::UnityEngine.SerializeField]
+        public bool _lockOperationsAfterOpen;
+        [global::UnityEngine.SerializeField]
         public bool _lockOnShut;
         public global::UnityEngine.AudioClip DeniedBeep;
         public global::UnityEngine.AudioClip GrantedBeep;

@@ -1,3 +1,4 @@
+using BaseLight = RenderStackStructure.Features.CustomLights.BaseLight;
 using System.Collections.Generic;
 using System.Linq;
 using EFT.GameTriggers;
@@ -362,7 +363,7 @@ namespace TarkovSDK.Editor
             foreach (var area in lamp.AreaAndTubeLights ?? new BaseLight[0])
                 if (area != null)
                     Link(from, area.transform.position, LampLink, "area light");
-            foreach (var flare in lamp.MultiFlareLights ?? new MultiFlare.FlareLight[0])
+            foreach (var flare in lamp.MultiFlareLights ?? new RenderStackStructure.FlaresStructure.FlareLight[0])
                 if (flare != null)
                     Link(from, flare.transform.position, LampLink, "flare");
             DrawOperatedBy(lamp);

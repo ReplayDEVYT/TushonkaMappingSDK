@@ -8,16 +8,12 @@ namespace EFT.Interactive
 {
     public class LampController : global::EFT.Interactive.Turnable
     {
-        [global::UnityEngine.SerializeField]
-        public global::UnityEngine.AnimationCurve _animationCurve;
-        [global::UnityEngine.SerializeField]
-        public bool _useCurve;
         [global::UnityEngine.Header("Lists")]
         public global::UnityEngine.Light[] Lights = new global::UnityEngine.Light[0];
-        public global::BaseLight[] AreaAndTubeLights = new global::BaseLight[0];
+        public global::RenderStackStructure.Features.CustomLights.BaseLight[] AreaAndTubeLights = new global::RenderStackStructure.Features.CustomLights.BaseLight[0];
         public global::AdvancedLight[] CustomLights = new global::AdvancedLight[0];
         [global::UnityEngine.SerializeField]
-        public global::MultiFlare.FlareLight[] MultiFlareLights = new global::MultiFlare.FlareLight[0];
+        public global::RenderStackStructure.FlaresStructure.FlareLight[] MultiFlareLights = new global::RenderStackStructure.FlaresStructure.FlareLight[0];
         [global::UnityEngine.Serialization.FormerlySerializedAs("_materialEmissions")]
         [global::UnityEngine.SerializeField]
         public global::EFT.Interactive.MaterialEmission[] _materialsWithEmission;
@@ -33,8 +29,14 @@ namespace EFT.Interactive
         [global::UnityEngine.Header("Working Interval (hours)")]
         public bool isTimeOfDayDependant;
         public bool isCertainInterval;
+        public global::UnityEngine.Vector2Int Am = new global::UnityEngine.Vector2Int(0, 7);
+        public global::UnityEngine.Vector2Int Pm = new global::UnityEngine.Vector2Int(22, 24);
+#if UNITY_EDITOR
+        [global::TarkovSDK.LegacyAuthoringField]
         public global::UnityEngine.Vector2 MinMaxAmount1;
+        [global::TarkovSDK.LegacyAuthoringField]
         public global::UnityEngine.Vector2 MinMaxAmount2 = new global::UnityEngine.Vector2(22f, 24f);
+#endif
         [global::UnityEngine.Header("Audio")]
         [global::UnityEngine.SerializeField]
         public global::UnityEngine.AudioSource AudioSource;
@@ -50,30 +52,6 @@ namespace EFT.Interactive
         [global::UnityEngine.SerializeField]
         public float PitchRandom;
         [global::UnityEngine.SerializeField]
-        public global::UnityEngine.Vector2 TurnedOnLengthMinMax;
-        [global::UnityEngine.SerializeField]
-        public global::UnityEngine.Vector2 TurnedOffLengthMinMax;
-        [global::UnityEngine.SerializeField]
-        public float FadeInPower;
-        [global::UnityEngine.SerializeField]
-        public float FadeOutPower;
-        [global::UnityEngine.SerializeField]
-        public bool Blinking;
-        [global::UnityEngine.SerializeField]
-        public float BlinkingFreq;
-        [global::UnityEngine.SerializeField]
-        public float SingleBlinkLength;
-        [global::UnityEngine.Range(0f, 1f)]
-        [global::UnityEngine.SerializeField]
-        public float Randomness;
-        public float FlickeringFreq;
-        [global::UnityEngine.SerializeField]
-        public float TurningOnFlickering;
-        [global::UnityEngine.SerializeField]
-        public float TurningOffFlickering;
-        [global::UnityEngine.SerializeField]
-        public float TurnedOnFlickering;
-        [global::UnityEngine.SerializeField]
         public global::UnityEngine.AudioClip[] TurnOnClips;
         [global::UnityEngine.SerializeField]
         public float FlickHighTreshold = 0.8f;
@@ -81,6 +59,40 @@ namespace EFT.Interactive
         public float FlickLowTreshold = 0.35f;
         [global::UnityEngine.SerializeField]
         public global::UnityEngine.Vector2 FlickVolume = new global::UnityEngine.Vector2(0.3f, 0.7f);
+        [global::UnityEngine.SerializeField]
+        public global::UnityEngine.AnimationCurve _animationCurve;
+        [global::UnityEngine.SerializeField]
+        public bool _useCurve;
+        public float FlickeringFreq;
+        [global::UnityEngine.SerializeField]
+        public global::UnityEngine.Vector2 TurnedOnLengthMinMax;
+        [global::UnityEngine.SerializeField]
+        public global::UnityEngine.Vector2 TurnedOffLengthMinMax;
+        [global::UnityEngine.SerializeField]
+        public float FadeInPower;
+        [global::UnityEngine.SerializeField]
+        public float FadeOutPower;
+#if UNITY_EDITOR
+        [global::TarkovSDK.LegacyAuthoringField]
+        [global::UnityEngine.SerializeField]
+        public bool Blinking;
+        [global::TarkovSDK.LegacyAuthoringField]
+        [global::UnityEngine.SerializeField]
+        public float BlinkingFreq;
+        [global::TarkovSDK.LegacyAuthoringField]
+        [global::UnityEngine.SerializeField]
+        public float SingleBlinkLength;
+        [global::TarkovSDK.LegacyAuthoringField]
+        [global::UnityEngine.Range(0f, 1f)]
+        [global::UnityEngine.SerializeField]
+        public float Randomness;
+#endif
+        [global::UnityEngine.SerializeField]
+        public float TurningOnFlickering;
+        [global::UnityEngine.SerializeField]
+        public float TurningOffFlickering;
+        [global::UnityEngine.SerializeField]
+        public float TurnedOnFlickering;
         [global::UnityEngine.Header("Damage")]
         [global::UnityEngine.SerializeField]
         public string SparksEffect = "Glass";
@@ -90,9 +102,12 @@ namespace EFT.Interactive
         public string DestroyEffect = "Lamp";
         [global::UnityEngine.SerializeField]
         public float IntactTime;
+#if UNITY_EDITOR
+        [global::TarkovSDK.LegacyAuthoringField]
         [global::UnityEngine.Range(0f, 1f)]
         [global::UnityEngine.SerializeField]
         public float JointBreakProbability;
+#endif
         [global::UnityEngine.SerializeField]
         public global::UnityEngine.Transform SparksEmmiterTransform;
         [global::UnityEngine.SerializeField]

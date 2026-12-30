@@ -18,7 +18,7 @@ namespace TarkovSDK.Editor
     //          author's own game.
     public class TarkovTimeOfDayWindow : EditorWindow
     {
-        private string _gameData = "C:/spt41/EscapeFromTarkov_Data";
+        private string _gameData = "";
         private string _python = "python";
 
         [MenuItem("Tarkov SDK/Generation/Time/Time of Day \u2215 Weather...", priority = 109)]
@@ -181,7 +181,7 @@ namespace TarkovSDK.Editor
         // game folder and Python saved by this window; extraArgs e.g. "--mixer-only"
         public static bool RunExtractor(string progress, string extraArgs = "")
         {
-            var gameData = EditorPrefs.GetString("TarkovSDK.GameData", "C:/spt41/EscapeFromTarkov_Data");
+            var gameData = EditorPrefs.GetString("TarkovSDK.GameData", "");
             var python = EditorPrefs.GetString("TarkovSDK.Python", "python");
             var script = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "Tools", "WeatherExtract", "extract_weather.py"));
             if (!File.Exists(script))
@@ -198,6 +198,8 @@ namespace TarkovSDK.Editor
                 RedirectStandardError = true,
                 CreateNoWindow = true,
             };
+            start.EnvironmentVariables["TARKOV_UNITY_DATA"] = EditorApplication.applicationContentsPath;
+            start.EnvironmentVariables["TARKOV_SDK_ASSEMBLIES"] = Path.GetFullPath("Library/ScriptAssemblies");
             try
             {
                 EditorUtility.DisplayProgressBar("Tarkov SDK", progress, 0.5f);

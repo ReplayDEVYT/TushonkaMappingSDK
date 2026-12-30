@@ -9,7 +9,7 @@ using UnityEngine;
 namespace TarkovSDK.Editor
 {
     // Unity packages the SDK works with but doesn't need: ProBuilder (TarkovProBuilder), Polybrush (TarkovPolybrush), Terrain Tools (extra terrain
-    // brushes; TarkovTerrains sets terrains up for the game either way). Pinned to the last versions for Unity 2022.3 and written into Packages/manifest.json like the
+    // brushes; TarkovTerrains sets terrains up for the game either way). Pinned for Unity 6000.5 and written into Packages/manifest.json like the
     // Meta XR one (TarkovMetaXrPackage), so Package Manager resolves them; the SDK reaches them by reflection and
     // compiles without them.
     public static class TarkovPackages
@@ -21,12 +21,12 @@ namespace TarkovSDK.Editor
         public const string ProBuilder = "com.unity.probuilder";
         public const string TerrainTools = "com.unity.terrain-tools";
 
-        [MenuItem("Tarkov SDK/Install Packages/ProBuilder (5.2.4)", priority = 221)]
-        private static void InstallProBuilder() => EditorApplication.delayCall += () => Install(ProBuilder, "5.2.4", "ProBuilder", TarkovProBuilder.Available);
+        [MenuItem("Tarkov SDK/Install Packages/ProBuilder (6.1.4)", priority = 221)]
+        private static void InstallProBuilder() => EditorApplication.delayCall += () => Install(ProBuilder, "6.1.4", "ProBuilder", TarkovProBuilder.Available);
 
-        [MenuItem("Tarkov SDK/Install Packages/Terrain Tools (5.0.6)", priority = 223)]
+        [MenuItem("Tarkov SDK/Install Packages/Terrain Tools (5.3.4)", priority = 223)]
         private static void InstallTerrainTools() => EditorApplication.delayCall += () =>
-            Install(TerrainTools, "5.0.6", "Terrain Tools", Type.GetType("UnityEditor.TerrainTools.TerrainToolsAnalytics, Unity.TerrainTools.Editor") != null);
+            Install(TerrainTools, "5.3.4", "Terrain Tools", Type.GetType("UnityEditor.TerrainTools.TerrainToolsAnalytics, Unity.TerrainTools.Editor") != null);
 
         public static void Install(string package, string version, string label, bool loaded)
         {

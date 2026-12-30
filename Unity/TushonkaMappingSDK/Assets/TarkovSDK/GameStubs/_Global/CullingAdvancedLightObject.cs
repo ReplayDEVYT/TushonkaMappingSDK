@@ -7,7 +7,7 @@
 public class CullingAdvancedLightObject : global::CullingObject
 {
     [global::UnityEngine.SerializeField]
-    public global::BaseLight _light;
+    public global::RenderStackStructure.Features.CustomLights.BaseLight _light;
     [global::UnityEngine.SerializeField]
     public float _fadeStartDistance = 50f;
     [global::UnityEngine.SerializeField]

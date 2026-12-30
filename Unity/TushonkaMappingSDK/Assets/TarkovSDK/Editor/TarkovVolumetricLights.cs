@@ -1,3 +1,4 @@
+using VolumetricLight = RenderStackStructure.VolumetricsStructure.VolumetricLight;
 using System.Linq;
 using EFT.Interactive;
 using UnityEditor;
@@ -25,7 +26,7 @@ namespace TarkovSDK.Editor
             Undo.SetCurrentGroupName("Add volumetric light");
             int added = 0;
             foreach (var light in lights)
-                if (light.GetComponent<VolumetricLight>() == null && light.type != LightType.Area && light.type != LightType.Disc)
+                if (light.GetComponent<VolumetricLight>() == null && light.type != LightType.Rectangle && light.type != LightType.Disc)
                 {
                     Apply(Undo.AddComponent<VolumetricLight>(light.gameObject), light.type);
                     added++;
@@ -77,7 +78,7 @@ namespace TarkovSDK.Editor
                 var light = volumetric.GetComponent<Light>();
                 if (light == null)
                     report.Errors.Add($"{scene.name}: volumetric light '{volumetric.name}' has no Light on its object (the game requires one)");
-                else if (light.type == LightType.Area || light.type == LightType.Disc)
+                else if (light.type == LightType.Rectangle || light.type == LightType.Disc)
                     report.Warnings.Add($"{scene.name}: volumetric light '{volumetric.name}' is on a baked area light, which it can't draw");
                 else if (light.intensity < 0.001f && volumetric.GetComponentInParent<LampController>() == null)
                     report.Warnings.Add($"{scene.name}: volumetric light '{volumetric.name}': its light's intensity is 0, so it never draws");

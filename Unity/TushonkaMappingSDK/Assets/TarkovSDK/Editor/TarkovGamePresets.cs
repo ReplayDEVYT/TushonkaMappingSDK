@@ -17,10 +17,9 @@ namespace TarkovSDK.Editor
     //    gradients; never object references, so materials, lights and cubemaps stay the scene's own) go onto the open
     //    scenes' components of the same class, with Undo. LevelSettings and WeatherController give only their lighting
     //    fields; TOD cycles keep their hour and date (the preview's and the raid's).
-    //  - PRISM: retail maps keep their post-processing on the PrismEffects of LevelSettings' CameraPrefab, not in a
-    //    PrismPreset (every retail LevelSettings' PrismPresetPrefab is empty), so a PrismPreset asset is made from it by
-    //    the reverse of PrismEffects.SetPrismPreset's field copy, with its lens dirt and LUT textures imported, and can
-    //    go on the scene's LevelSettings.
+    //  - PRISM: use a serialized preset when one is present, otherwise import a
+    //    real PrismEffects component from the gameplay camera. RenderStack-only
+    //    scenes do not provide a legacy PRISM preset.
     public static class TarkovGamePresets
     {
         // PrismEffects.SetPrismPreset: effects field = preset field
@@ -66,12 +65,19 @@ namespace TarkovSDK.Editor
         };
 
         // WeatherController's lighting: the time of day controller and its reflection and fog multipliers
-        private static readonly HashSet<string> WeatherLighting = new HashSet<string> { "TimeOfDayController", "CubemapDayMult", "CubemapNightMult", "FogMultyplyer" };
+        private static readonly HashSet<string> WeatherLighting = new HashSet<string>
+        {
+            "TimeOfDayController", "CubemapDayMult", "CubemapNightMult", "FogMultyplyer",
+            "_timeOfDayController", "_cubemapDayMult", "_cubemapNightMult", "_fogMultyplyer",
+        };
 
         // the raid's own: its clock (in TOD cycles only: TOD_Sky also has a Day) and Labs' forced indoor light (Entirely
         // Indoors on the Map Definition)
-        private static readonly HashSet<string> Clock = new HashSet<string> { "Hour", "Day", "Month", "Year" };
-        private static readonly HashSet<string> NeverCopied = new HashSet<string> { "_forceIndoor", "_forceIndoorIntensity" };
+        private static readonly HashSet<string> Clock = new HashSet<string> { "_hour", "Hour", "Day", "Month", "Year" };
+        private static readonly HashSet<string> NeverCopied = new HashSet<string>
+        {
+            "_forceIndoor", "_forceIndoorIntensity", "_indoorLightAttenuation", "_indoorLightIntensity", "_lockCurrentTime",
+        };
 
         // ---- reading a game component
 
@@ -121,7 +127,11 @@ namespace TarkovSDK.Editor
                 var type = TarkovGameData.ScriptType(script);
                 var label = script.Split('.').Last();
                 if (type == null)
+                {
+                    if (script == "Sky_Rs" || script == "EFT.Weather.WeatherControllerRs")
+                        notes.Add($"Skipped {label}: no RenderStack stub in this SDK");
                     continue;
+                }
                 var targets = Object.FindObjectsOfType(type, true).OfType<Component>().Where(c => !EditorUtility.IsPersistent(c) && c.gameObject.hideFlags == HideFlags.None).ToList();
                 if (targets.Count == 0)
                 {
@@ -134,7 +144,8 @@ namespace TarkovSDK.Editor
                     notes.Add($"{label} didn't read ({error})");
                     continue;
                 }
-                var only = script == "LevelSettings" ? LevelLighting : script == "EFT.Weather.WeatherController" ? WeatherLighting : null;
+                var only = script == "LevelSettings" ? LevelLighting :
+                    script == "EFT.Weather.WeatherControllerMono" || script == "EFT.Weather.WeatherControllerRs" ? WeatherLighting : null;
                 foreach (var target in targets)
                 {
                     Undo.RecordObject(target, "Apply retail lighting");
@@ -212,10 +223,32 @@ namespace TarkovSDK.Editor
                 return existing;
             var files = TarkovGameData.Files;
             var file = files?.Get(entry.Asset);
-            var type = TarkovGameData.ScriptType("PrismEffects");
-            if (file == null || type == null)
+            if (file == null)
             {
-                error = file == null ? $"{entry.Asset} didn't read" : "the SDK has no PrismEffects stub";
+                error = $"{entry.Asset} didn't read";
+                return null;
+            }
+            if (file.ScriptHeader(entry.AssetId, out _, out _, out var script) && files.Script(file, script).Name == typeof(PrismPreset).FullName)
+            {
+                var asset = ScriptableObject.CreateInstance<PrismPreset>();
+                var reader = new GameScriptReader
+                {
+                    Resolve = (p, t) => typeof(Texture).IsAssignableFrom(t) ? store.Texture(file, p) : null,
+                };
+                if (!file.ReadScript(entry.AssetId, out _, (r, size) => reader.Read(r, size, typeof(PrismPreset), asset)))
+                {
+                    error = reader.Error ?? "Could not read the PRISM preset";
+                    Object.DestroyImmediate(asset);
+                    return null;
+                }
+                TarkovGeneratedAssets.EnsureFolder(System.IO.Path.GetDirectoryName(path).Replace('\\', '/'));
+                AssetDatabase.CreateAsset(asset, path);
+                return asset;
+            }
+            var type = TarkovGameData.ScriptType("PrismEffects");
+            if (type == null)
+            {
+                error = "the SDK has no PrismEffects stub";
                 return null;
             }
             var effects = Read(files, file, entry.AssetId, type, (p, t) => typeof(Texture).IsAssignableFrom(t) ? store.Texture(file, p) : null, out error);
@@ -244,11 +277,14 @@ namespace TarkovSDK.Editor
         // the preset on the open scenes' LevelSettings (what the raid camera takes it from)
         public static int Assign(PrismPreset preset)
         {
+            var field = typeof(LevelSettings).GetField("PrismPresetPrefab", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (field == null || !field.FieldType.IsAssignableFrom(typeof(PrismPreset)))
+                return 0;
             int count = 0;
             foreach (var level in Object.FindObjectsOfType<LevelSettings>(true).Where(l => !EditorUtility.IsPersistent(l)))
             {
                 Undo.RecordObject(level, "Assign PRISM preset");
-                level.PrismPresetPrefab = preset;
+                field.SetValue(level, preset);
                 EditorUtility.SetDirty(level);
                 EditorSceneManager.MarkSceneDirty(level.gameObject.scene);
                 count++;

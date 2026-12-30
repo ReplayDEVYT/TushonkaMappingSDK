@@ -8,6 +8,8 @@ namespace EFT.Interactive
 {
     public class Door : global::EFT.Interactive.WorldInteractiveObject
     {
+        [global::UnityEngine.SerializeField]
+        public global::PhysicsTriggerHandler _relatedTrigger;
         public global::UnityEngine.AudioClip HitClip;
         public global::UnityEngine.AudioClip BreachSound;
         [global::UnityEngine.SerializeField]
@@ -18,6 +20,30 @@ namespace EFT.Interactive
         public bool IsBroken;
         public bool CanBeBreached = true;
         public bool CanInteractWithBreach = true;
+        public bool CanBeSealed;
+        [global::UnityEngine.SerializeField]
+        public float _sealDuration = 5f;
+        [global::UnityEngine.SerializeField]
+        public global::UnityEngine.Transform _sealingHandle;
+        [global::UnityEngine.SerializeField]
+        public global::UnityEngine.Vector3 _unsealedRotation;
+        [global::UnityEngine.SerializeField]
+        public global::UnityEngine.Vector3 _sealedRotation = new global::UnityEngine.Vector3(0f, 15f, 0f);
+        [global::UnityEngine.SerializeField]
+        public global::UnityEngine.AnimationCurve _sealingHandleAnimationCurve = new global::UnityEngine.AnimationCurve(
+            new global::UnityEngine.Keyframe(0f, 0f, 0f, 4f), new global::UnityEngine.Keyframe(0.18f, 1f, 4f, 0f));
+        [global::UnityEngine.SerializeField]
+        public global::EFT.AudioMultipleClipContainer _startSealSounds = new global::EFT.AudioMultipleClipContainer();
+        [global::UnityEngine.SerializeField]
+        public global::EFT.AudioMultipleClipContainer _loopSealSounds = new global::EFT.AudioMultipleClipContainer();
+        [global::UnityEngine.SerializeField]
+        public global::EFT.AudioMultipleClipContainer _loopUnsealSounds = new global::EFT.AudioMultipleClipContainer();
+        [global::UnityEngine.SerializeField]
+        public global::EFT.AudioMultipleClipContainer _endSealSounds = new global::EFT.AudioMultipleClipContainer();
+        [global::UnityEngine.SerializeField]
+        public global::EFT.AudioMultipleClipContainer _dropSealSounds = new global::EFT.AudioMultipleClipContainer();
+        [global::UnityEngine.SerializeField]
+        public bool _disableOperationsAfterOpen;
         [global::UnityEngine.Space(10f)]
         public global::UnityEngine.AnimationCurve KickCurve;
         public global::UnityEngine.ParticleSystem HitEffect;

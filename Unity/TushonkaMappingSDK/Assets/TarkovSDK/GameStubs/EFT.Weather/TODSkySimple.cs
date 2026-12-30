@@ -12,6 +12,10 @@ namespace EFT.Weather
         public global::UnityEngine.Cubemap AtmosphereCubemap;
         public global::UnityEngine.Light LightSource;
         public global::AmbientLight AmbientLight;
+        public global::UnityEngine.Color _sunSkyColor = global::UnityEngine.Color.black;
+        public global::UnityEngine.Color _moonSkyColor = new global::UnityEngine.Color(0f, 0.037f, 0.0602f, 1f);
+        public global::UnityEngine.Color _groundColor = global::UnityEngine.Color.black;
+        public global::TOD_AtmosphereParameters _atmosphere;
         [global::UnityEngine.Space]
         public global::UnityEngine.Gradient LightColorGradient;
         public global::UnityEngine.Gradient AddTopAmbient;
@@ -29,10 +33,11 @@ namespace EFT.Weather
         public float Longitude;
         [global::UnityEngine.Range(-14f, 14f)]
         public float UTC;
-        [global::UnityEngine.Space]
-        [global::UnityEngine.SerializeField]
-        public float _forceIndoor;
         [field: global::UnityEngine.SerializeField]
         public global::TOD_CycleParameters Cycle { get; set; }
+#if UNITY_EDITOR
+        [global::TarkovSDK.LegacyAuthoringField, global::UnityEngine.HideInInspector]
+        public float _forceIndoor;
+#endif
     }
 }

@@ -37,7 +37,7 @@ namespace TarkovSDK.Editor
             if (!Available)
             {
                 if (EditorUtility.DisplayDialog("ProBuilder", "ProBuilder isn't installed. Install it now?", "Install", "Cancel"))
-                    TarkovPackages.Install(TarkovPackages.ProBuilder, "5.2.4", "ProBuilder", false);
+                    TarkovPackages.Install(TarkovPackages.ProBuilder, "6.1.4", "ProBuilder", false);
                 return;
             }
             SetUp();

@@ -1,6 +1,6 @@
 # CustomMapLoader
 
-A mod that loads custom Escape from Tarkov maps in SPT 4.1.6, and the Unity SDK for building them. Documentation is written by AI, but still matches what you should be doing. I've tested all of this, no worries.
+Build a custom map with the Unity SDK and load it with CustomMapLoader. This branch targets SPT 5.0.1. Start with the [Unity 6 setup and migration guide](SDK-SPT5.md) if you have an existing map.
 
 ```
 BepInEx/plugins/CustomMapLoader/bundles/maps/<id>.bundle, <id>_scenes.bundle, <id>_audio/ (baked spatial audio, Meta acoustics)
@@ -9,34 +9,26 @@ SPT_Runtime/user/mods/CustomMapLoader/maps/<id>/base.json, locale.json, sdk_expo
 
 **Author:** mizmii
 **Version:** 1.10.0
-**SPT Version:** 4.1.6 (client Unity 2022.3.43f1)
+**SPT Version:** 5.0.1 (EFT 48982, Unity 6000.5.7f1, IL2CPP)
 **License:** Unlicense
 
-It has four parts:
+Project layout
 
 | Part | Folder | What it does |
 | --- | --- | --- |
 | Unity SDK | `Unity/TushonkaMappingSDK` | Field-only stubs of the game's map components, Tarkov's layers/tags/physics/navmesh settings, scene tools, and a map bundle builder. |
 | Client plugin | `Client/` | Serves map bundles from its plugin folder and generates BSG's AI navigation data from the navmesh at raid start. |
 | Server mod | `Server/` | Registers every map in `maps/<id>/` as a new location. |
-| Stub generator | `Tools/StubGenerator` | Regenerates the Unity stubs from `Assembly-CSharp.dll` after a game update. |
+| Stub generator | `Tools/StubGenerator` | Checks the authoring schema against IL2CPP interop and generates Unity stubs. |
 | Shader stand-ins | `Tools/ShaderStandins` | Regenerates the editor stand-ins for the game's shaders from its shader bundle. |
 
 The map loading and AI generation approach comes from [ManimalIcebreaker](https://github.com/danauraborealis/ManimalIcebreaker) by danauraborealis, used with permission.
 
 ## Quick start
 
-1. Build and install CustomMapLoader:
-
-   ```sh
-   dotnet build CustomMapLoader.sln -c Release -p:DeployToSpt=true
-   ```
-
-   The client build copies its DLL to `C:\spt41\BepInEx\plugins\CustomMapLoader\`. `DeployToSpt=true` copies the server mod and its `maps/` folder to `C:\spt41\SPT_Runtime\user\mods\CustomMapLoader\`. Pass `-p:SptRoot=...` for another install. The build also writes `CustomMapLoader.zip`, the mod's release for players.
-
-2. Open `Unity/TushonkaMappingSDK` in Unity 2022.3.43f1. On load, the SDK applies Tarkov's layers, tags, collision matrix and navmesh agent types.
-
-3. Choose **Tarkov SDK > Map Settings > New Map...** and enter `sdk_example`. This creates `Assets/Maps/sdk_example/` with a scene, an example layout and a Map Definition asset. The layout is 200 x 200 m of ground with:
+1. Install the matching **SPT 5.0.1** client and server build of CustomMapLoader to play the map. You can build the sample without a game install.
+2. Run `python -B Tools/UnityPackages/prepare.py` from the repository root with Python 3.12 or newer before opening `Unity/TushonkaMappingSDK` in Unity **6000.5.7f1**. The SDK applies the game's tags, layers, collision matrix and navigation settings on load.
+3. Open `Assets/Maps/sdk_example/sdk_example.asset`. To start your own map, choose **Tarkov SDK > Map Settings > New Map...** and give it a unique ID. The example layout includes
    - cover blocks (one with separate low and high poly colliders)
    - a shed with a breachable door, a switch that opens it, an indoor trigger and a loot spawn
    - a concrete bunker whose indoor trigger has **Is Bunker** on, with a volumetric light shaft
@@ -53,7 +45,7 @@ The map loading and AI generation approach comes from [ManimalIcebreaker](https:
 
    Add your ambience clips in **Ambient Sounds**, and pick the indoor and bunker room tones in **Spatial Audio**.
 
-4. Select the Map Definition, tick **Deploy To Game**, check **Spt Root**, and press **Build Map**.
+4. For a first build of **SDK Example**, leave **Spt Root** empty and **Deploy To Game** off. Select **Create Package** and press **Build Map**. For a configured test installation, set **Spt Root** and enable **Deploy To Game** when you want to copy files directly.
 
 5. Start the SPT server and the game. **SDK Example** appears on the map select screen.
 
@@ -86,7 +78,7 @@ Keep at least one entry in `AirdropParameters`, even with airdrops off: the clie
 | **Map Settings** | New Map, New Map Pack; **Data > Server Data Editor**. |
 | **Decompilation** | Import AssetRipper Export, Clean Up Ripped Scene, Fix Ripped Materials In Selected Folder, Remove Missing Scripts In Selected Folder, Adjust Prefabs, Prefab Library, Make Prefabs From Selected, Tree Builder. |
 | **Quick Fixes** | Fix Broken Interactables, Fix Static Doors And Lids (Only The Collision Opens), Fix Night Lighting (Bright or Shiny at Night), Fix Shiny Materials (Missing Reflection Cubemaps), Convert SMap Materials To Bumped Specular, Fix Audio Sources (Meta XR), Apply Tarkov Tags, Layers and Physics, Set Up ProBuilder For Tarkov. |
-| **Install Packages** | Meta XR Audio SDK (71.0.0), ProBuilder (5.2.4), Polybrush (1.2.1), Terrain Tools (5.0.6). |
+| **Install Packages** | Meta XR Audio SDK (71.0.0), ProBuilder (6.1.4), Polybrush (1.2.1), Terrain Tools (5.3.4). |
 | **Help** | How-tos by topic, troubleshooting, and every message Build Map logs with what it means and how to fix it. |
 
 **GameObject > Tarkov SDK** (also the Hierarchy's right-click menu) places objects:
@@ -147,7 +139,7 @@ All game components are under `Assets/TarkovSDK/GameStubs`. They contain only th
 - **LevelSettings**: one in the first scene. It sets Unity's fog, skybox and ambient settings and initialises airdrops.
 - **Time of day**: BSG's shaders take ambient light only from a time-of-day system, so without one the map renders black. Pick one in **Tarkov SDK > Generation > Time > Time of Day / Weather...**; **Build Map** adds the simple one if the scene has neither.
   - **Simple** (`Weather`): Factory's static rig of `TODSkySimple`, `TOD_Time`, `TodLightSetter`, a directional `Sun` and an `AmbientLight`. In the raid the sun follows the raid's clock: the client places it for the hour at the rig's `Latitude`, facing the LevelSettings north direction, and fades light and fog for night. The `TODSkySimple` inspector has a **Preview Hour** slider. Factory's values are dim, so raise `AmbientBrightness` or the sun intensity for a brighter map.
-  - **Full weather system** (`SDK_Weather`): Customs' `TOD_Sky` sky dome, `WeatherController`, clouds, wind, rain and snow, driven by the server's weather and season. Its values come from your own game: the window's **Extract From Game** runs `Tools/WeatherExtract/extract_weather.py` (Python with `pip install UnityPy TypeTreeGeneratorAPI`), which writes `Assets/TarkovSDK/Weather/Extracted/`. That folder and the generated materials are gitignored and never shipped with the SDK. The root is saved inactive; the client swaps its stand-in shaders for the game's and then activates it. It also sets LevelSettings like Customs: no skybox, the TOD sky supplies the ambient light. Rebuilding it (or building it in another scene or map) updates the generated cloud layer, materials and meshes in place, so every scene built with it keeps them; SDKs before 1.9.2 replaced them, leaving older scenes without clouds (Build Map now warns: rebuild the weather there).
+  - **Full weather system** (`SDK_Weather`): Customs' `TOD_Sky` sky dome, `WeatherController`, clouds, wind, rain and snow, driven by the server's weather and season. Its values come from your own game: the window's **Extract From Game** runs `Tools/WeatherExtract/extract_weather.py` (Python with `pip install UnityPy==1.25.4 TypeTreeGeneratorAPI==0.0.10`), which writes `Assets/TarkovSDK/Weather/Extracted/`. That folder and the generated materials are gitignored and never shipped with the SDK. The root is saved inactive; the client swaps its stand-in shaders for the game's and then activates it. It also sets LevelSettings like Customs: no skybox, the TOD sky supplies the ambient light. Rebuilding it (or building it in another scene or map) updates the generated cloud layer, materials and meshes in place, so every scene built with it keeps them; SDKs before 1.9.2 replaced them, leaving older scenes without clouds (Build Map now warns: rebuild the weather there).
   - **Freeze Time** (both modes) keeps the time at the raid's start time for the whole raid.
   - **Fog** (full mode): the world fog follows the raid's weather, from the map's own density up to thick fog. The game's volumetric (MBOIT) weather fog only exists on Shoreline and Labyrinth: it needs a renderer whose shaders ship only in Shoreline's scene files, so SDK maps, like Customs or Woods, don't have it. For local volumetric-looking fog, place **Fog Volumes**.
   - **Rain cover** (full mode): the game shows rain on the screen and puddle ripples only where the camera is under open sky, which it reads from a `WeatherObstacle` of dry planes. **Generate Rain Cover** (in the window, or **Tarkov SDK > Generation > Geometry > Rain Cover**) scans the map from above and places dry planes under every roof: it follows sloped roofs, scans the edges of roofs again at a third of the grid so a building at an angle is covered to its walls, and leaves alone objects that carry their own cover. Without one, the whole map counts as outdoors.
@@ -230,7 +222,7 @@ The game's own audio system: the map is divided into **rooms** joined by **porta
 - A room's **Type** picks its reverb and echo: Indoor, concrete, brick, plasterboard, thin or thick wood or metal, fabric, glass, stairs, basement, isolated, vehicle, or the outdoor types. The room's inspector shows and edits that type's reverb (decay time, room size, reflections...) and echo (delay) from the map's ambient system; every room of the type shares them, so give a room you want to sound different its own type. The inspector also sets the room's **Wall Occlusion** (how much its walls muffle sound through them), how loud the outdoor ambience and the rain are inside it, and a **Room Tone** loop.
 - **Bake Sound Routes** (Build Map does it too) writes the routes sound takes between rooms, `<scene>.audiobakedata` in the scene's `Audio` folder, in the game's own format. The settings limit how many portals and how far a sound travels. **Rebake On Build** is **Auto** by default: Build Map only bakes the routes again when rooms, portals or these settings changed; **Always** bakes every build, **Never** keeps the file (bake it by hand after changing rooms; Build Map warns). Build Map also gives rooms and portals their ids, links each door and window portal to the door or window at it (within 2 m), and reports portals that don't join two rooms (the raid would fail to load).
 - **Add Indoor/Outdoor Blend** adds the game's `EnvironmentSoundBlendSystem` (Customs' values) to an ambient audio system made before 1.6.0; new ones have it. Once it's there, the window shows its **Fade Up Outdoors** (how long the outdoor ambience takes to come back to full when you leave a room) and **Fade Down Indoors**. The game doesn't fade at all under 0.5 s, so with Customs' 0.3 s the outdoor ambience jumps to full the moment you step out. New blends use 1 s. For an older one, **Fade Smoothly** fixes it, and Build Map warns until you do. In the raid, the switch to outdoors also waits a third of a second and is dropped if you're back in a room by then, so a small gap between generated rooms doesn't make the ambience jump up and fade back.
-- **Room acoustics (Meta XR Audio)**: the reverb and early reflections the game computes from the real geometry, with Meta's acoustics, as on retail maps. They need the **Meta XR Audio SDK 71.0.0**, the version the game ships: the SDK project lists it in `Packages/manifest.json` (from Meta's package registry), so Unity installs it when the project opens. If it's missing or another version is installed, **Tarkov SDK > Install Packages > Meta XR Audio SDK (71.0.0)** (or the button in the Spatial Audio window) adds Meta's registry and pins 71.0.0. Only **static, visible meshes that never move** are baked. Mark your map's geometry **Static** in Unity. Left out are:
+- **Room acoustics (Meta XR Audio)**: the reverb and early reflections the game computes from the real geometry, with Meta's acoustics, as on retail maps. They need the **Meta XR Audio SDK 71.0.0**, prepared with the Unity 6 compatibility edits in `Tools/UnityPackages/prepare.py`. To reinstall, use **Tarkov SDK > Install Packages > Meta XR Audio SDK (71.0.0)**. Only **static, visible meshes that never move** are baked. Mark your map's geometry **Static** in Unity. Left out are:
   - physics props, doors, containers and switches, and anything under a Rigidbody or an Animator (breakable windows stay in, Static or not, so the glass keeps blocking sound)
   - disabled or shadow-only renderers, such as invisible borders
   - meshes under 1 m
@@ -675,7 +667,7 @@ Running it again is safe; converted materials are reused and can be tuned by han
 
 Unity terrains work as ground, with bullets and footsteps taking each painted layer's surface, as on retail maps (the game's own `TerrainBallistic`: wherever a layer is strongest, that's the surface).
 
-- **GameObject > Tarkov SDK > Environment > Terrain** adds a 256 x 256 m terrain set up for the game, with Grass and Dirt layers to start from (placeholder textures in `<scene>_Terrain`). Sculpt and paint it with Unity's terrain tools; **Tarkov SDK > Install Packages > Terrain Tools (5.0.6)** adds Unity's extra brushes (erosion, noise, smoothing and more).
+- **GameObject > Tarkov SDK > Environment > Terrain** adds a 256 x 256 m terrain set up for the game, with Grass and Dirt layers to start from (placeholder textures in `<scene>_Terrain`). Sculpt and paint it with Unity's terrain tools; **Tarkov SDK > Install Packages > Terrain Tools (5.3.4)** adds Unity's extra brushes (erosion, noise, smoothing and more).
 - **Tarkov SDK > Tools > Geometry > Terrain Surfaces** lists every terrain and its layers. Pick each layer's **Surface**: Soil (dirt, mud, sand), Grass, Gravel (rock, rubble), Asphalt, Concrete or Water (puddles); those are the six the game has for terrain. The surface belongs to the layer asset, so a grass layer is grass on every terrain. Layers you haven't set are guessed from their names and marked "guessed". The terrain's **TerrainBallistic** component shows the same list.
 - **Set Up** (or **Set Up All**) puts any terrain on the Terrain layer with a Terrain Collider, the game's TerrainBallistic and `SDK_Terrain.mat`, Unity's **Nature/Terrain/Diffuse** shader, which the game always loads. Retail maps use their own MicroSplat terrain shaders, which only load with their own scenes. Build Map does the first three for every terrain, writes the surfaces, and warns about other terrain shaders and guessed surfaces.
 - Painted detail grass works: the game has Unity's grass and billboard shaders. For trees, see [Trees](#trees).
@@ -692,7 +684,7 @@ Retail trees (Woods' pines) are SpeedTree prefabs on the game's `Nature/SpeedTre
 
 ### ProBuilder, Polybrush and vertex painting
 
-**Tarkov SDK > Install Packages > ProBuilder (5.2.4)** installs Unity's ProBuilder for building geometry in the Scene view, and sets it up for Tarkov once it's loaded. **Quick Fixes > Set Up ProBuilder For Tarkov** does that again: new ProBuilder shapes get `SDK_Default.mat` (the p0 SMap stand-in) instead of ProBuilder's own material, the open scenes' objects still on ProBuilder's shaders are moved to it, and ProBuilder's **Vertex Colors** window gets the vertex-paint palette. Build Map needs nothing special: Unity's build saves the ProBuilder meshes into the map and strips ProBuilder's scripts, which the game doesn't have. For bullets and walking, give ProBuilder objects LowPolyCollider + HighPolyCollider colliders (on the object or on children of it), or a Mesh Collider on the Terrain layer (**Make Selected Static Geometry**); Build Map only warns about ProBuilder objects with no solid collider at all, and objects on ProBuilder's shaders.
+**Tarkov SDK > Install Packages > ProBuilder (6.1.4)** installs Unity's ProBuilder for building geometry in the Scene view, and sets it up for Tarkov once it's loaded. **Quick Fixes > Set Up ProBuilder For Tarkov** does that again: new ProBuilder shapes get `SDK_Default.mat` (the p0 SMap stand-in) instead of ProBuilder's own material, the open scenes' objects still on ProBuilder's shaders are moved to it, and ProBuilder's **Vertex Colors** window gets the vertex-paint palette. Build Map needs nothing special: Unity's build saves the ProBuilder meshes into the map and strips ProBuilder's scripts, which the game doesn't have. For bullets and walking, give ProBuilder objects LowPolyCollider + HighPolyCollider colliders (on the object or on children of it), or a Mesh Collider on the Terrain layer (**Make Selected Static Geometry**); Build Map only warns about ProBuilder objects with no solid collider at all, and objects on ProBuilder's shaders.
 
 **Vertex painting** uses the game's vertex-painted ground shader, **Custom/Vert Paint Shader Solid**, which blends three texture layers by vertex colour: red is layer 0, green layer 1, blue layer 2, and mixed colours blend them (each layer's **Heights** map shapes the blend; **Blend Strength** sharpens it). **Tarkov SDK > Tools > Geometry > New Vertex Paint Material (On Selected)** makes one next to the scene with three tinted layers (concrete, dirt, grass) and puts it on the selected objects; set each layer's textures. Then paint with ProBuilder's **Vertex Colors** window (Tools > ProBuilder > Vertex Colors), whose palette now holds the pure layer colours and their mixes. Collision uses one surface per object, as for any mesh, so pick its BallisticCollider's material for the main layer.
 
@@ -813,17 +805,11 @@ Restart the SPT server after a build, because it reads `sdk_export.json` at star
 
 **Create Package** (on by default) writes `<Output Folder>/<MapId>.zip`: the map bundles, `base.json`, `locale.json`, `sdk_export.json`, the map select settings and pictures (`menu.json`, `images/`), the map's pack if it has one, and a short readme, all laid out like an SPT install. It contains no DLLs. Players install CustomMapLoader once, then extract map packages into their SPT folder.
 
-The server files are taken from the SPT install the definition deploys to, so set them up with **Edit Server Data** first.
+Set up your server files in the target installation with **Edit Server Data**. The SDK reads them from that location. With **Spt Root** empty, the example uses the checked-in files under `Server/maps/sdk_example`.
 
 ## Updating the stubs
 
-After a game update, regenerate the stubs from the new `Assembly-CSharp.dll`:
-
-```sh
-dotnet run --project Tools/StubGenerator -c Release -- C:/spt41/EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll Tools/StubGenerator/stub-roots.txt Unity/TushonkaMappingSDK/Assets/TarkovSDK/GameStubs
-```
-
-`stub-roots.txt` lists the components that get full stubs. Types they reference are added automatically: enums and `[Serializable]` classes in full, other components as empty stubs. `GameStubs/_StubReport.txt` lists every emitted type and every skipped field.
+Follow the [IL2CPP generation and verification instructions](Tools/StubGenerator/README.md). The generator uses the reviewed Unity field layouts alongside the interop assemblies from an initialized installation. Run the donor checks before accepting a new game build.
 
 The project-wide tags, layers, collision matrix and navmesh agents are in `Assets/TarkovSDK/Editor/TarkovProjectSettings.cs`, read from the game's `globalgamemanagers`.
 
@@ -832,13 +818,13 @@ The project-wide tags, layers, collision matrix and navmesh agents are in `Asset
 `Tools/ShaderStandins/shaders.txt` lists the game shaders that get stand-ins. To add one or refresh them after a game update (needs Python with `pip install UnityPy`):
 
 ```sh
-python Tools/ShaderStandins/generate_standins.py C:/spt41/EscapeFromTarkov_Data/StreamingAssets/Windows/shaders Tools/ShaderStandins/shaders.txt Unity/TushonkaMappingSDK/Assets/TarkovSDK/Shaders/Standins
+python Tools/ShaderStandins/generate_standins.py C:/SPT/EscapeFromTarkov_Data/StreamingAssets/Windows/shaders Tools/ShaderStandins/shaders.txt Unity/TushonkaMappingSDK/Assets/TarkovSDK/Shaders/Standins
 ```
 
 Reading the 378 MB shader bundle takes a few minutes. Shaders that have a decompiled file in `Shaders/Game/` are skipped; those are maintained by hand from the game's compiled code with the tools in `Tools/ShaderStandins/decompile/`:
 
 ```sh
-python Tools/ShaderStandins/decompile/extract.py C:/spt41/EscapeFromTarkov_Data/StreamingAssets/Windows/shaders cache Tools/ShaderStandins/shaders.txt   # pull the shaders out of the bundle
+python Tools/ShaderStandins/decompile/extract.py C:/SPT/EscapeFromTarkov_Data/StreamingAssets/Windows/shaders cache Tools/ShaderStandins/shaders.txt   # pull the shaders out of the bundle
 python Tools/ShaderStandins/decompile/dump.py cache/p0_Reflective_Bumped_Specular_SMap.pkl out/smap                                                # annotated D3D listings per variant
 python Tools/ShaderStandins/decompile/hlslcheck.py Unity/TushonkaMappingSDK/Assets/TarkovSDK/Shaders/Game/p0_Bumped_Specular.shader                 # compile-check a stand-in against Unity's includes
 ```

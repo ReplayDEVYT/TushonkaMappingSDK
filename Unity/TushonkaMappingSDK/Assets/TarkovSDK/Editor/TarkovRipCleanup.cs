@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using EFT.Interactive;
+using WeatherController = EFT.Weather.WeatherControllerMono;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -176,7 +177,7 @@ namespace TarkovSDK.Editor
             Several<LevelSettings>();
             Several<EFT.EnvironmentEffect.EnvironmentManager>();
             Several<TOD_Sky>();
-            Several<EFT.Weather.WeatherController>();
+            Several<WeatherController>();
             Several<AIStationaryController>();
             _findings.Add(singletons);
 

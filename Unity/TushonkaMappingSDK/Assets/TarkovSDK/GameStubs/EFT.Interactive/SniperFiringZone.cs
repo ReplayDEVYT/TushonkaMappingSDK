@@ -25,6 +25,6 @@ namespace EFT.Interactive
         [global::UnityEngine.SerializeField]
         public global::System.Collections.Generic.List<global::EBodyPart> _bufferZoneTarget = new global::System.Collections.Generic.List<global::EBodyPart>();
         [global::UnityEngine.SerializeField]
-        public global::EFT.Interactive.PlayersWithImmuneToSniperFireCollector _playersWithImmuneToFire;
+        public global::EFT.Interactive.PlayersWithImmuneToSniperFire _playersWithImmuneToFire;
     }
 }

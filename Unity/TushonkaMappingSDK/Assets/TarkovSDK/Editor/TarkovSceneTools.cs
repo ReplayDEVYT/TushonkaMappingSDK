@@ -168,7 +168,10 @@ namespace TarkovSDK.Editor
             var zones = new GameObject("BotZones");
             var zone = CreateBotZone(zones.transform, "ZoneMain", Vector3.zero);
             CreateSpawnPoint(zone.transform, "Spawn_PMC_1", new Vector3(-20f, 0f, -20f), pmc: true);
-            CreateSpawnPoint(zone.transform, "Spawn_Bot_1", new Vector3(20f, 0f, 20f), pmc: false);
+            // The starter zone has a single AI marker. Allow boss queries there
+            // without implicitly changing any extra markers an author adds.
+            var sharedSpawn = CreateSpawnPoint(zone.transform, "Spawn_Bot_1", new Vector3(20f, 0f, 20f), pmc: false);
+            sharedSpawn._spawnPoint.Categories |= ESpawnCategoryMask.Boss;
             var way = CreatePatrolWay(zone.transform, "PatrolWay_Main", Vector3.zero);
             CreatePatrolPoint(way.transform, new Vector3(-15f, 0f, 15f));
             CreatePatrolPoint(way.transform, new Vector3(15f, 0f, 15f));

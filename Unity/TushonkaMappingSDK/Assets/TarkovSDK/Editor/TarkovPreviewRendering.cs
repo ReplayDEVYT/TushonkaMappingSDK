@@ -1,3 +1,4 @@
+using VolumetricLight = RenderStackStructure.VolumetricsStructure.VolumetricLight;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -372,8 +373,8 @@ namespace TarkovSDK.Editor
                     EditorApplication.delayCall += () =>
                     {
                         var prefabs = new Dictionary<string, string>();
-                        var root = TarkovLootSpawnEditor.ItemDatabase.SptRoot() ?? "C:/spt41";
-                        var path = Path.Combine(root, "SPT_Runtime", "SPT_Data", "database", "templates", "items.json");
+                        var root = TarkovLootSpawnEditor.ItemDatabase.SptRoot();
+                        var path = Path.Combine(TarkovMapDefinition.ResolveServerRoot(root), "SPT_Data", "database", "templates", "items.json");
                         try
                         {
                             if (File.Exists(path))

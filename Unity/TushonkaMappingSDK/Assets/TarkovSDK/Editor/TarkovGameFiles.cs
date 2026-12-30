@@ -8,8 +8,8 @@ namespace TarkovSDK.Editor
 {
     // Reads the game's own data files (levelN scenes, sharedassetsN.assets, resources.assets, globalgamemanagers ...) and
     // asset bundles (StreamingAssets) in the game install, without Unity: the Asset Importer and the game model previews
-    // build their meshes, materials, textures and objects from what this returns. The data files are Unity 2022.3
-    // serialized files (format 22) built without type trees, so objects are read with the type trees in
+    // build their meshes, materials, textures and objects from what this returns. The Unity 6000.5.7f1 data files
+    // are serialized without type trees (format 23), so objects are read with the type trees in
     // TarkovGameTypeTrees (UnityPy's database); bundles carry their own type trees and are LZ4 compressed in blocks,
     // decompressed only where read (nothing is unpacked to disk). MonoBehaviours' own fields are read by
     // TarkovGameScripts. Nothing here touches UnityEngine, so it also runs off the main thread.
@@ -75,24 +75,28 @@ namespace TarkovSDK.Editor
     public static class GameTypeTrees
     {
         private static Dictionary<int, GameTypeNode> _trees;
-        private static Dictionary<uint, string> _common;
+        private static readonly Dictionary<uint, string> _common = CommonStrings();
 
-        // a type tree as stored in a serialized file (format 22 blob: 32-byte nodes, then their strings; offsets with the
+        private static Dictionary<uint, string> CommonStrings()
+        {
+            var common = new Dictionary<uint, string>();
+            foreach (var line in TarkovGameTypeTrees.CommonStrings.Split('\n'))
+            {
+                var t = line.Trim();
+                int space = t.IndexOf(' ');
+                if (space > 0)
+                    common[uint.Parse(t.Substring(0, space))] = t.Substring(space + 1);
+            }
+            return common;
+        }
+
+        internal static Dictionary<string, uint> CommonOffsets() =>
+            _common.ToDictionary(p => p.Value, p => p.Key | 0x80000000u, StringComparer.Ordinal);
+
+        // a type tree as stored in a serialized file (v22/v23 blob: 32-byte nodes, then their strings; offsets with the
         // top bit set are Unity's common strings)
         public static GameTypeNode ReadBlob(GameReader r)
         {
-            if (_common == null)
-            {
-                var common = new Dictionary<uint, string>();
-                foreach (var line in TarkovGameTypeTrees.CommonStrings.Split('\n'))
-                {
-                    var t = line.Trim();
-                    int space = t.IndexOf(' ');
-                    if (space > 0)
-                        common[uint.Parse(t.Substring(0, space))] = t.Substring(space + 1);
-                }
-                _common = common;
-            }
             int count = r.I32(), stringSize = r.I32();
             if (count <= 0 || count > 1 << 20 || stringSize < 0)
                 throw new InvalidDataException("bad type tree");
@@ -505,8 +509,8 @@ namespace TarkovSDK.Editor
             if (_stream.Read(head, 0, 48) < 48)
                 throw new InvalidDataException("not a serialized file");
             Version = BigU32(head, 8);
-            if (Version < 22)
-                throw new InvalidDataException($"serialized file version {Version} (expected 22, Unity 2022)");
+            if (Version < 22 || Version > 23)
+                throw new InvalidDataException($"serialized file version {Version} (expected 22 or 23)");
             bool bigEndian = head[16] != 0;
             if (bigEndian)
                 throw new InvalidDataException("big-endian serialized file");
@@ -529,21 +533,74 @@ namespace TarkovSDK.Editor
                 GameTypeNode tree = null;
                 if (typeTrees)
                 {
-                    tree = GameTypeTrees.ReadBlob(r);
+                    // v23 prefixes *embedded* trees with a Hash128 and signed blob
+                    // size. A zero size leaves the type dependencies in place.
+                    if (Version == 23)
+                    {
+                        r.Skip(16);
+                        int size = r.I32();
+                        long end = r.Position + size;
+                        if (size < 0 || end > DataOffset)
+                            throw new InvalidDataException($"invalid type tree length for class {classId}");
+                        if (size != 0)
+                        {
+                            // Unity 6 embeds "mhtt" followed by the serialized file version.
+                            if (size < 16 || r.U32() != 0x7474686d || r.U32() != Version)
+                                throw new InvalidDataException($"invalid type tree header for class {classId}");
+                            tree = GameTypeTrees.ReadBlob(r);
+                            if (r.Position != end)
+                                throw new InvalidDataException($"type tree size mismatch for class {classId}");
+                        }
+                    }
+                    else
+                        tree = GameTypeTrees.ReadBlob(r);
                     // the type's dependencies
                     int dependencies = r.I32();
+                    if (dependencies < 0 || dependencies * 4L > DataOffset - r.Position)
+                        throw new InvalidDataException($"invalid type dependencies for class {classId}");
                     r.Skip(dependencies * 4L);
                 }
                 TypeTrees.Add(tree);
             }
+            // The v22/v23 object directory is a sequence of 24-byte entries. Align once:
+            // seeking a FileStream for every row throws away buffered reads on Mono.
             int objectCount = r.I32();
-            for (int i = 0; i < objectCount; i++)
+            const int stride = 24;
+            if (objectCount < 0)
+                throw new InvalidDataException("negative object count");
+            if (objectCount != 0)
             {
                 r.Align();
-                var info = new GameObjectInfo { PathId = r.I64(), Start = r.I64() + DataOffset, Size = r.U32(), TypeIndex = r.I32() };
-                info.ClassId = info.TypeIndex >= 0 && info.TypeIndex < TypeClassIds.Count ? TypeClassIds[info.TypeIndex] : -1;
-                Objects[info.PathId] = info;
-                ObjectList.Add(info);
+                if ((long)objectCount * stride > DataOffset - r.Position)
+                    throw new InvalidDataException("object directory exceeds metadata");
+                var block = new byte[Math.Min(objectCount, 2048) * stride];
+                ObjectList.Capacity = objectCount;
+                for (int left = objectCount; left > 0;)
+                {
+                    int rows = Math.Min(left, block.Length / stride);
+                    int size = rows * stride;
+                    for (int at = 0; at < size;)
+                    {
+                        int n = _stream.Read(block, at, size - at);
+                        if (n <= 0) throw new EndOfStreamException();
+                        at += n;
+                    }
+                    for (int p = 0; p < size; p += stride)
+                    {
+                        int type = BitConverter.ToInt32(block, p + 20);
+                        var info = new GameObjectInfo
+                        {
+                            PathId = BitConverter.ToInt64(block, p),
+                            Start = BitConverter.ToInt64(block, p + 8) + DataOffset,
+                            Size = BitConverter.ToUInt32(block, p + 16),
+                            TypeIndex = type,
+                            ClassId = type >= 0 && type < TypeClassIds.Count ? TypeClassIds[type] : -1
+                        };
+                        Objects[info.PathId] = info;
+                        ObjectList.Add(info);
+                    }
+                    left -= rows;
+                }
             }
             int scriptCount = r.I32();
             for (int i = 0; i < scriptCount; i++)

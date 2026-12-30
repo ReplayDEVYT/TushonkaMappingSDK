@@ -76,6 +76,10 @@ namespace TarkovSDK.Editor
         {
             if (f.IsStatic || f.IsInitOnly || f.IsLiteral || f.IsNotSerialized)
                 return false;
+            // These fields retain authoring data from older SDK scenes. The
+            // 5.x player does not write them into its serialized objects.
+            if (HasAttribute(f, "TarkovSDK.LegacyAuthoringFieldAttribute"))
+                return false;
             if (HasAttribute(f, "UnityEngine.SerializeReference"))
                 throw new NotSupportedException($"{f.DeclaringType.Name}.{f.Name} is a [SerializeReference] field");
             if (!f.IsPublic && !HasAttribute(f, "UnityEngine.SerializeField"))
@@ -160,7 +164,20 @@ namespace TarkovSDK.Editor
             if (IsUnityObject(t))
             {
                 var p = r.PPtr();
-                return Create && !p.IsNull ? Resolve(p, t) : null;
+                if (!Create || p.IsNull)
+                    return null;
+                // A reference can point back into this same serialized file.
+                // A nested read shares the stream, but not this field cursor.
+                long resume = r.Position;
+                try
+                {
+                    return Resolve(p, t);
+                }
+                finally
+                {
+                    if (r.Position != resume)
+                        r.Position = resume;
+                }
             }
             if (t.IsArray || t.IsGenericType && t.GetGenericTypeDefinition().FullName == "System.Collections.Generic.List`1")
             {

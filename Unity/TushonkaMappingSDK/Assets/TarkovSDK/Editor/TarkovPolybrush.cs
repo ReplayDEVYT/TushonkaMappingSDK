@@ -24,7 +24,7 @@ namespace TarkovSDK.Editor
         public static bool Available => Type.GetType("UnityEngine.Polybrush.PolybrushMesh, " + Assembly) != null;
 
         [MenuItem("Tarkov SDK/Install Packages/Polybrush (1.2.1)", priority = 222)]
-        private static void Install() => EditorApplication.delayCall += () => TarkovPackages.Install("com.unity.polybrush", "1.2.1", "Polybrush", Available);
+        private static void Install() => EditorApplication.delayCall += TarkovMetaXrPackage.Install;
 
         [PostProcessScene(1)]
         private static void StripFromBuiltScene()

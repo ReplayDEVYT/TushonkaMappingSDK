@@ -436,14 +436,14 @@ namespace TarkovSDK.Editor
 
         // ------------------------------------------------------------ placing
 
-        private static readonly Dictionary<int, Bounds> BoundsCache = new Dictionary<int, Bounds>();
+        private static readonly Dictionary<EntityId, Bounds> BoundsCache = new Dictionary<EntityId, Bounds>();
 
         static TarkovCityBuilder() => EditorApplication.projectChanged += BoundsCache.Clear;
 
         // the prefab's meshes' bounds in its root's space (EditorOnly parts left out)
         public static Bounds LocalBounds(GameObject prefab)
         {
-            if (BoundsCache.TryGetValue(prefab.GetInstanceID(), out var cached))
+            if (BoundsCache.TryGetValue(prefab.GetEntityId(), out var cached))
                 return cached;
             var root = prefab.transform;
             var toRoot = root.worldToLocalMatrix;
@@ -471,7 +471,7 @@ namespace TarkovSDK.Editor
             foreach (var skinned in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 Add(skinned.transform, skinned.sharedMesh);
             var result = total ?? new Bounds(Vector3.up * 0.5f, Vector3.one);
-            BoundsCache[prefab.GetInstanceID()] = result;
+            BoundsCache[prefab.GetEntityId()] = result;
             return result;
         }
 

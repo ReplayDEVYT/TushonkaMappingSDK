@@ -2,6 +2,10 @@
   "Name": "SDK Example",
   "Description": "A small test map built with the Tushonka mapping SDK.",
   "Keys": {
-    "SDK_Exit_Main": "Main Exit"
+    "SDK_Exit_Main": "Main Exit",
+    "Scav_Extract": "Scav Exit",
+    "Coop_Extract": "Co-op Exit",
+    "Car_Extract": "Vehicle Exit",
+    "Flare_Extract": "Flare Exit"
   }
 }

@@ -102,7 +102,7 @@ namespace TarkovSDK.Editor
             var holder = new GameObject("Splinters");
             holder.transform.SetParent(controller.transform, false);
             var pieces = new List<Rigidbody>();
-            var random = new System.Random(door.GetInstanceID());
+            var random = new System.Random(door.GetEntityId().GetHashCode());
             for (int i = 0; i < splinters; i++)
             {
                 var piece = new GameObject("Splinter_" + (i + 1));
@@ -117,8 +117,8 @@ namespace TarkovSDK.Editor
                 box.size = new Vector3(0.03f, 0.14f, 0.02f);
                 var body = piece.AddComponent<Rigidbody>();
                 body.mass = 0.1f;
-                body.drag = 0.1f;
-                body.angularDrag = 0.05f;
+                body.linearDamping = 0.1f;
+                body.angularDamping = 0.05f;
                 body.isKinematic = true;
                 pieces.Add(body);
             }

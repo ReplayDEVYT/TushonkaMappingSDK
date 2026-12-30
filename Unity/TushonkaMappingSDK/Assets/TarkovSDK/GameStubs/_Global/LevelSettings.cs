@@ -6,10 +6,16 @@
 
 public class LevelSettings : global::UnityEngine.MonoBehaviour
 {
-    public global::UnityEngine.Camera CameraPrefab;
+    public bool _useTimeOfYear = true;
+    public global::ESeason _timeOfYear = global::ESeason.Autumn;
+    public global::EFT.CameraControl.CommonGraphicsSettings Common;
+    public global::HysteresisFilter HysteresisFilter;
     public global::Prism.Utils.PrismPreset PrismPresetPrefab;
-    public global::UnityEngine.Rendering.PostProcessing.PostProcessProfile PostProcessProfilePrefab;
+    public global::UnityEngine.Cubemap StaticSkyAtmosphere;
+    public global::UnityEngine.Material StaticSkyDomeMaterial;
+    public global::Systems.Effects.Effects EffectContainerPrefab;
     public global::UnityEngine.Material skybox;
+    public bool DisableEffects;
     public global::UnityEngine.Bounds RainBounds;
     [global::UnityEngine.Header("Ambient")]
     public global::UnityEngine.Rendering.AmbientMode AmbientMode = global::UnityEngine.Rendering.AmbientMode.Flat;
@@ -43,6 +49,8 @@ public class LevelSettings : global::UnityEngine.MonoBehaviour
     public float LyingWater;
     [global::UnityEngine.Range(0f, 1f)]
     public float DirectionLightShadowForUnshadowedShaders;
+    public float DistantShadowOffset = 200f;
+    public float DistantShadowFarPlane = 750f;
     [global::UnityEngine.Header("Scattering")]
     [global::UnityEngine.Range(0f, 1f)]
     public float HeightFalloff = 0.029f;
@@ -53,4 +61,14 @@ public class LevelSettings : global::UnityEngine.MonoBehaviour
     public float _northDirection;
     [global::UnityEngine.SerializeField]
     public global::UnityEngine.Vector4 MaxMapTextureMemory = new global::UnityEngine.Vector4(1024f, 1024f, 1024f, 1024f);
+    public global::EFT.VolumePropagation.Rendering.VolumeRenderConfig _volumeRenderConfig;
+
+#if UNITY_EDITOR
+    // Keep references from older authoring scenes when saving in the editor.
+    // Common points to a different object, so neither field can be renamed into it.
+    [global::TarkovSDK.LegacyAuthoringField, global::UnityEngine.HideInInspector]
+    public global::UnityEngine.Camera CameraPrefab;
+    [global::TarkovSDK.LegacyAuthoringField, global::UnityEngine.HideInInspector]
+    public global::UnityEngine.Rendering.PostProcessing.PostProcessProfile PostProcessProfilePrefab;
+#endif
 }

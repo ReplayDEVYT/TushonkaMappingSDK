@@ -590,7 +590,7 @@ namespace TarkovSDK.Editor
         {
             try
             {
-                var path = BasePath(def);
+                var path = Path.Combine(TarkovMapBuilder.PackageDataDirectory(def), "base.json");
                 return File.Exists(path) ? JObject.Parse(File.ReadAllText(path)).Value<bool?>("OcculsionCullingEnabled") ?? false : (bool?)null;
             }
             catch (Exception)

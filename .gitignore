@@ -7,6 +7,10 @@
 *.zip
 
 # Unity SDK project
+Unity/TushonkaMappingSDK/Packages/com.meta.xr.sdk.audio/
+Unity/TushonkaMappingSDK/Packages/com.unity.polybrush/
+Unity/TushonkaMappingSDK/Assets/TarkovSDK/Weather/Extracted/
+Unity/TushonkaMappingSDK/Assets/TarkovSDK/Weather/Extracted.meta
 Unity/*/[Ll]ibrary/
 Unity/*/[Tt]emp/
 Unity/*/[Ll]ogs/

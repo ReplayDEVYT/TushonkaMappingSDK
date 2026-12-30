@@ -153,7 +153,7 @@ namespace TarkovSDK.Editor
                     foreach (var w in report.Warnings)
                         Debug.LogWarning("[Tarkov SDK] " + w);
                     Debug.LogWarning(summary + "\n  - " + string.Join("\n  - ", report.Warnings));
-                    if (!EditorUtility.DisplayDialog("Tarkov SDK",
+                    if (!Application.isBatchMode && !EditorUtility.DisplayDialog("Tarkov SDK",
                             $"Built '{def.MapId}' with {report.Warnings.Count} warning(s):\n\n- " + string.Join("\n- ", report.Warnings), "OK", "Explain Them"))
                         EditorApplication.delayCall += () => TarkovHelpWindow.Open("Errors");
                 }
@@ -252,9 +252,18 @@ namespace TarkovSDK.Editor
                 new AssetBundleBuild { assetBundleName = ScenesBundleKey(mapId), assetNames = scenePaths.ToArray() },
                 new AssetBundleBuild { assetBundleName = PresetBundleKey(mapId), assetNames = new[] { presetPath } },
             };
-            var manifest = BuildPipeline.BuildAssetBundles(outDir, builds,
-                BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode,
-                BuildTarget.StandaloneWindows64);
+            AssetBundleManifest manifest;
+            TarkovSceneBuildProcessor.BuildingMap = true;
+            try
+            {
+                manifest = BuildPipeline.BuildAssetBundles(outDir, builds,
+                    BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode,
+                    BuildTarget.StandaloneWindows64);
+            }
+            finally
+            {
+                TarkovSceneBuildProcessor.BuildingMap = false;
+            }
             if (manifest == null)
             {
                 EditorUtility.DisplayDialog("Tarkov SDK", "Asset bundle build failed, see the Console.", "OK");
@@ -326,9 +335,19 @@ namespace TarkovSDK.Editor
         public static string ClientBundleDirectory(string sptRoot) => Path.Combine(sptRoot, ClientPluginRelative, "bundles", "maps");
 
         public static string ServerMapDirectory(TarkovMapDefinition def) =>
-            Path.Combine(def.SptRoot, ServerModRelative, "maps", def.MapId);
+            Path.Combine(ServerModDirectory(def.SptRoot), "maps", def.MapId);
 
-        public static string ServerModDirectory(string sptRoot) => Path.Combine(sptRoot, ServerModRelative);
+        // Read sample data from the repository only for offline builds. Authoring
+        // and deployment still use the explicitly configured SPT installation.
+        internal static bool IsOfflineSample(TarkovMapDefinition def) =>
+            string.IsNullOrWhiteSpace(def.SptRoot) && (def.MapId == "sdk_example" || def.MapId == "sp_construct");
+
+        private static string SampleServer => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "..", "..", "Server"));
+        internal static string PackageDataDirectory(TarkovMapDefinition def) =>
+            IsOfflineSample(def) ? Path.Combine(SampleServer, "maps", def.MapId) : ServerMapDirectory(def);
+
+        public static string ServerModDirectory(string sptRoot) =>
+            Path.Combine(TarkovMapDefinition.ResolveServerRoot(sptRoot), "user", "mods", LoaderName);
 
         // the pack a map joins in its menu.json, or null
         public static string MenuPackId(string serverMapDir)
@@ -352,7 +371,7 @@ namespace TarkovSDK.Editor
             var parts = new List<string>();
             if (!File.Exists(Path.Combine(sptRoot, ClientPluginRelative, LoaderName + ".dll")))
                 parts.Add("the client plugin");
-            if (!File.Exists(Path.Combine(sptRoot, ServerModRelative, LoaderName + ".dll")))
+            if (!File.Exists(Path.Combine(ServerModDirectory(sptRoot), LoaderName + ".dll")))
                 parts.Add("the server mod");
             missing = string.Join(" and ", parts);
             return parts.Count == 0;
@@ -386,7 +405,7 @@ namespace TarkovSDK.Editor
                 "into your SPT folder (the one containing EscapeFromTarkov.exe) and restart the SPT server.\r\n");
 
             var missing = new List<string>();
-            var serverMapDir = ServerMapDirectory(def);
+            var serverMapDir = PackageDataDirectory(def);
             foreach (var file in new[] { "base.json", "locale.json", "menu.json" })
             {
                 var src = Path.Combine(serverMapDir, file);
@@ -399,12 +418,36 @@ namespace TarkovSDK.Editor
             var packId = MenuPackId(serverMapDir);
             if (packId != null)
             {
-                var packDir = TarkovMapPack.PackDirectory(def.SptRoot, packId);
+                var packDir = IsOfflineSample(def) && packId == "debugmappack"
+                    ? Path.Combine(SampleServer, "packs", packId)
+                    : TarkovMapPack.PackDirectory(def.SptRoot, packId);
                 if (Directory.Exists(packDir))
                     CopyFolder(packDir, Path.Combine(staging, ServerModRelative, "packs", packId));
                 else
                     missing.Add($"map pack '{packId}' (deploy it from its Map Pack asset)");
             }
+
+            if (IsOfflineSample(def) && def.MapId == "sp_construct" && packId == "debugmappack")
+            {
+                var images = Path.Combine(mapDir, "images");
+                var pack = Path.Combine(staging, ServerModRelative, "packs", packId);
+                void CopyArt(string asset, string folder, string name)
+                {
+                    var source = Path.Combine(Application.dataPath, asset);
+                    if (!File.Exists(source) || new FileInfo(source).Length < 256)
+                        throw new InvalidDataException("Fetch the Git LFS artwork for Assets/" + asset);
+                    Directory.CreateDirectory(folder);
+                    File.Copy(source, Path.Combine(folder, name), true);
+                }
+                CopyArt("Maps/sp_construct/hideout_taskbar_icon.png", images, "icon_7088c55e.png");
+                CopyArt("Packs/construct.png", images, "preview_4d1ac554.png");
+                CopyArt("Packs/construct.png", images, "banner_4d1ac554.png");
+                CopyArt("Packs/old_map_bg.png", images, "banner_da045d02.png");
+                CopyArt("Packs/old_map_bg.png", pack, "background_da045d02.png");
+            }
+
+            if (Application.isBatchMode && missing.Count > 0)
+                throw new InvalidOperationException("Incomplete package: " + string.Join(", ", missing));
 
             var zip = Path.Combine(outDir, def.MapId + ".zip");
             if (File.Exists(zip))

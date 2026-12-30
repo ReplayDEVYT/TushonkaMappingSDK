@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
+using EFT.Interactive;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -107,6 +111,72 @@ namespace TarkovSDK.Editor
             _clip != null && _key == KeyOf(entry) && Call("IsPreviewClipPlaying") is bool playing && playing;
 
         // ---- import
+
+        // Many rooms can be generated at once. Scan a shared file only once
+        // and let its lookup go when the author changes game installations.
+        private static readonly ConditionalWeakTable<GameSerializedFile, Dictionary<string, long>> ClipIds = new();
+
+        private static AudioClip NamedClip(GameAssetStore store, int bank, string name)
+        {
+            var file = TarkovGameData.Files.Get($"sharedassets{bank}.assets");
+            if (file == null) return null;
+            var clips = ClipIds.GetValue(file, source =>
+            {
+                var ids = new Dictionary<string, long>(StringComparer.Ordinal);
+                foreach (var obj in source.ObjectList)
+                {
+                    if (obj.ClassId != 83) continue;
+                    var key = source.Read(obj.PathId, "m_Name")?.Str("m_Name");
+                    if (!string.IsNullOrEmpty(key)) ids[key] = obj.PathId;
+                }
+                return ids;
+            });
+            return clips.TryGetValue(name, out var id) ? store.InteractiveSound(file, id) : null;
+        }
+
+        internal static void AssignLampGroupClips(ControlledLampGroup group)
+        {
+            if (!TarkovGameData.Available) return;
+            var store = new GameAssetStore(TarkovGameData.Files);
+            try
+            {
+                group._turnOnSFX = NamedClip(store, 8, "gaslamp_on_mult_big");
+                group._turnOffSFX = NamedClip(store, 8, "gaslamp_off_mult_big");
+                if (store.Notes.Count > 0) Debug.LogWarning("[Tarkov SDK] " + string.Join("; ", store.Notes));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[Tarkov SDK] Could not load the lamp group's audio from the game: " + ex.Message);
+            }
+        }
+
+        // Same clip set as the stock Inside_Door_Wood_20_L. Only newly
+        // generated doors use these defaults. Imported doors keep the
+        // original distribution between open, shut, squeak and handle.
+        internal static void AssignWoodDoorClips(Door door)
+        {
+            if (!TarkovGameData.Available) return;
+            var store = new GameAssetStore(TarkovGameData.Files);
+
+            AudioClip[] Clips(int bank, params string[] names) =>
+                names.Select(name => NamedClip(store, bank, name)).Where(clip => clip != null).ToArray();
+
+            try
+            {
+                door.OpenSound = Clips(30, "door_wood_modern_open");
+                door.ShutSound = Clips(30, "door_wood_modern_close");
+                door.SqueakSound = Clips(30, "door_warehouse_wood_squeak");
+                door.HitClip = NamedClip(store, 2, "doow_wood_break_fail");
+                door.BreachSound = NamedClip(store, 2, "door_kick_break1");
+                door._handle.DownSound = Clips(2, "metal_door_1_ruchka_down_01", "metal_door_1_ruchka_down_02", "metal_door_1_ruchka_down_03");
+                door._handle.UpSound = Clips(2, "metal_door_1_ruchka_up_01", "metal_door_1_ruchka_up_02", "metal_door_1_ruchka_up_03");
+                if (store.Notes.Count > 0) Debug.LogWarning("[Tarkov SDK] " + string.Join("; ", store.Notes));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[Tarkov SDK] Could not load the generated door's audio from the game: " + ex.Message);
+            }
+        }
 
         public static string AssetPathOf(GameIndexEntry entry) => GameAssetStore.PathOf(entry.Asset, "Sounds", entry.Name, entry.AssetId, ".wav");
 

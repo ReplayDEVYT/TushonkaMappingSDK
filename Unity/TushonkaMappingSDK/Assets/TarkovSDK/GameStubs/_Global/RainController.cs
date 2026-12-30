@@ -6,21 +6,25 @@
 
 public class RainController : global::UnityEngine.MonoBehaviour
 {
+#if UNITY_EDITOR
+    // The 5.0.1 RainController has no serialized payload.
+    [global::TarkovSDK.LegacyAuthoringField]
     public global::UnityEngine.Vector2 PuddleWaterLevel;
-    [global::UnityEngine.SerializeField]
+    [global::TarkovSDK.LegacyAuthoringField]
     public global::DepthPhotograper _depthPhotograper;
-    [global::UnityEngine.SerializeField]
+    [global::TarkovSDK.LegacyAuthoringField]
     public global::RainSplashController _rainSplashController;
-    [global::UnityEngine.SerializeField]
+    [global::TarkovSDK.LegacyAuthoringField]
     public global::RainFallDrops _rainFallDrops;
-    [global::UnityEngine.SerializeField]
+    [global::TarkovSDK.LegacyAuthoringField]
     public global::WetRenderer _wetRenderer;
-    [global::UnityEngine.SerializeField]
+    [global::TarkovSDK.LegacyAuthoringField]
     public global::RippleController _rippleController;
-    [global::UnityEngine.SerializeField]
+    [global::TarkovSDK.LegacyAuthoringField]
     public global::SnowFlakes _snowFlakes;
-    [global::UnityEngine.SerializeField]
+    [global::TarkovSDK.LegacyAuthoringField]
     public global::SnowWetRenderer _snowWetRenderer;
-    [global::UnityEngine.SerializeField]
+    [global::TarkovSDK.LegacyAuthoringField]
     public global::SnowRippleController _snowRippleController;
+#endif
 }
